@@ -60,6 +60,7 @@ header .in{position:relative}#pick span{display:block}
 #film{min-height:100svh;display:flex;align-items:center}#film .in{width:100%}#film video{width:min(100%,calc((100svh - 310px)*16/9));min-width:min(100%,480px);height:auto}
 @media(min-width:861px){#bar{flex-wrap:nowrap}#bar .ctl{flex:none;flex-wrap:nowrap}#hint{font-size:15px;line-height:1.3}#film{padding-block:32px}}
 @media(max-width:860px){#stage{min-height:0}#stage iframe{flex:none;height:82svh}#film{min-height:0}#film video{width:100%}}
+video::cue{font:500 58% 'Golos Text',sans-serif;line-height:1.35;color:#fff;background:rgba(8,18,15,.9)}
 </style>
 </head>
 <body>
@@ -79,8 +80,8 @@ header .in{position:relative}#pick span{display:block}
 </section>
 <section class="tint" id="film"><div class="in">
 <h2 data-kk="Барлық мүмкіндік 3,5 минутта">Все функции за 3,5 минуты</h2>
-<video controls preload="metadata" playsinline poster="film.jpg" src="film.mp4"><track kind="captions" srclang="ru" label="Русский" src="film.ru.vtt"><track kind="captions" srclang="kk" label="Қазақша" src="film.kk.vtt"></video>
-<p data-kk="Дыбысы орысша, қазақша субтитрді ойнатқышта қосуға болады.">Голос русский. Субтитры на русском и казахском включаются в плеере.</p>
+<video controls preload="metadata" playsinline poster="film.jpg" src="film.mp4"><track kind="captions" srclang="ru" label="Русский" src="film.ru.vtt" default><track kind="captions" srclang="kk" label="Қазақша" src="film.kk.vtt"></video>
+<p data-kk="Бейнеролик дыбыссыз. Субтитр қосулы, тілін ойнатқышта ауыстыруға болады.">Ролик без звука. Субтитры включены, язык можно сменить в плеере.</p>
 </div></section>
 <section><div class="in">
 <h2 data-kk="Бұл қалай жұмыс істейді">Как это работает</h2>
@@ -109,7 +110,8 @@ tx.forEach(e=>e.dataset.ru=e.textContent);
 let cur='d',lang='ru';live.dataset.v='d';
 const fine=matchMedia('(pointer:fine)').matches,Z=[' Приблизить: Ctrl и колёсико.',' Жақындату: Ctrl және тінтуір дөңгелегі.'];
 const paint=()=>{const k=lang==='kk'?1:0;hint.textContent=H[cur][k]+(fine?Z[k]:'')};
-const setL=l=>{lang=l;document.documentElement.lang=l;langs.forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));tx.forEach(e=>e.textContent=e.dataset[l]);paint();live.contentWindow?.postMessage({lang:l},'*')};
+const subs=[...document.querySelector('video').textTracks];
+const setL=l=>{if(l!==lang&&subs.some(t=>t.mode==='showing'))subs.forEach(t=>t.mode=t.language===l?'showing':'disabled');lang=l;document.documentElement.lang=l;langs.forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));tx.forEach(e=>e.textContent=e.dataset[l]);paint();live.contentWindow?.postMessage({lang:l},'*')};
 langs.forEach(b=>b.addEventListener('click',()=>setL(b.dataset.l)));
 live.addEventListener('load',()=>setL(lang));
 btns.forEach(b=>b.addEventListener('click',()=>{cur=b.dataset.v;btns.forEach(x=>x.setAttribute('aria-pressed',x===b));paint();if(live.dataset.v!==cur){live.dataset.v=cur;live.src=cur+'.html#'+lang}goTo(document.getElementById('stage'))}));
