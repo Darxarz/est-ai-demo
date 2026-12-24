@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>ИИ считает здание | EST Group</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="Демонстрация: ИИ строит модель здания по чертежам, считает расходы на тепло и свет в тенге и предлагает, что исправить.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1715);--ink:light-dark(#14211f,#e9f1ef);--dim:light-dark(#55645f,#9db0ab);--line:light-dark(#d5dedb,#29403b);--green:light-dark(#00796d,#4fc4b3);--deep:#004a42;--hot:light-dark(#d2491f,#ff8a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 'Golos Text',system-ui,sans-serif;overflow-x:clip}
+section,header{padding:clamp(32px,5vw,72px) max(5vw,16px)}
+.in{max-width:1240px;margin:auto}
+h1{font-size:clamp(32px,4.4vw,52px);line-height:1.05;margin:0 0 16px;font-weight:700;letter-spacing:-.02em;max-width:18em;text-wrap:balance}
+h2{font-size:clamp(26px,3vw,36px);line-height:1.12;margin:0 0 24px;font-weight:700;letter-spacing:-.015em;text-wrap:balance}
+h3{font-size:20px;line-height:1.25;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+header{background:var(--deep);color:#fff;padding-bottom:0}
+header p{color:#c9dfda}
+.pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:32px}
+.pick button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;padding-bottom:16px;border-bottom:6px solid transparent}
+.pick img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;margin-bottom:12px}
+.pick b{font-size:20px;line-height:1.25}
+.pick span{color:#c9dfda;font-size:16px}
+.pick button[aria-pressed=true]{border-color:#fff}
+.pick button:focus-visible{outline:3px solid #fff;outline-offset:4px}
+#stage{padding:0;background:#0b1413}
+#stage iframe{display:block;border:0;width:100%;height:min(86vh,56.25vw);min-height:620px}
+#bar{display:flex;gap:12px 24px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:12px max(5vw,16px);color:#d6e4e0;font-size:16px}
+.btn{font:600 16px/1 'Golos Text',sans-serif;min-height:48px;padding:0 20px;border:0;border-radius:6px;background:#fff;color:#0b1413;cursor:pointer}
+.btn:focus-visible{outline:3px solid #4fc4b3;outline-offset:3px}
+.ctl{display:flex;gap:12px;flex-wrap:wrap}.seg{display:flex;border:1px solid #56706a;border-radius:6px;overflow:hidden}.seg button{all:unset;box-sizing:border-box;cursor:pointer;min-height:46px;padding:0 16px;display:flex;align-items:center;font-weight:600}.seg button[aria-pressed=true]{background:#d6e4e0;color:#0b1413}.seg button:focus-visible{outline:3px solid #4fc4b3;outline-offset:-3px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}.four{grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 48px}
+.three dl{margin:0}.three dt{color:var(--dim);font-size:15px;margin-top:14px}.three dd{margin:0}
+ol.flow{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:24px 0}
+ol.flow li{border-top:4px solid var(--green);padding:14px 20px 0 0}
+ol.flow li.hot{border-color:var(--hot)}
+ol.flow p{font-size:16px;margin:0;color:var(--dim)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}
+ul{margin:0;padding-left:1.1em}li{margin-bottom:8px}
+ol.flow li{margin:0}
+.tint{background:light-dark(#edf4f2,#11211e)}
+.src{font-size:15px;color:var(--dim)}
+a{color:var(--green)}
+footer{padding:24px max(5vw,16px) 48px}
+@media(max-width:860px){.pick{grid-template-columns:repeat(2,minmax(0,1fr))}.three,.two{grid-template-columns:minmax(0,1fr)}ol.flow{grid-template-columns:minmax(0,1fr)}.pick{gap:10px}.pick span{display:none}.pick b{font-size:16px}#stage iframe{height:82vh}}
+#film video{display:block;width:100%;aspect-ratio:16/9;background:#0c1512;border-radius:12px;margin:0 0 18px}
+#pick img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+
+header .in{position:relative}#pick span{display:block}
+.steps p{font-size:17px}
+@media(max-width:860px){#pick span{display:none}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<h1 data-kk="ЖИ ғимараттың моделін сызба бойынша құрып, шығынын есептейді">ИИ строит модель здания по чертежам и считает его расходы</h1>
+<p data-kk="Жұмыс істейтін төрт көрсетілім, барлық сома теңгемен. Біріншісін ашыңыз: ЖИ құжаттарды оқиды, ғимаратты құрады, ал білмеген материалын сізден сұрайды.">Четыре рабочие демонстрации, все суммы в тенге. Начните с первой: ИИ читает документы, строит здание, а материал, которого не нашёл, просит указать вас.</p>
+<div class="pick" id="pick">
+<button type="button" id="pd" data-v="d" aria-pressed="true"><img src="d.jpg" alt="Подробная модель школы, выросшая из чертежа" width="960" height="540"><b data-kk="Сызбадан модельге">От чертежа к модели</b><span data-kk="ЖИ мектепті құжат бойынша құрады">ИИ строит школу по документам</span></button>
+<button type="button" id="pa" data-v="a" aria-pressed="false"><img src="a.jpg" alt="Белый макет здания на деревянной подставке" width="960" height="540"><b data-kk="Жанды макет">Живой макет</b><span data-kk="Модель сызбадан өсіп шығады">Модель вырастает из чертежа</span></button>
+<button type="button" id="pb" data-v="b" aria-pressed="false"><img src="b.jpg" alt="Здание зимней ночью в тепловизоре" width="960" height="540"><b data-kk="Қысқы түндегі жылу">Тепло зимней ночью</b><span data-kk="Ақшаның қайда кететіні көрінеді">Видно, как уходят деньги</span></button>
+<button type="button" id="pc" data-v="c" aria-pressed="false"><img src="c.jpg" alt="Чертёжная доска с нарисованным зданием" width="960" height="540"><b data-kk="Ғимаратты сызыңыз">Нарисуйте здание</b><span data-kk="Өз ғимаратыңыз, есебі бірден">Своё здание, расчёт сразу</span></button>
+</div>
+</div></header>
+<section id="stage">
+<iframe id="live" title="Демонстрация" src="d.html#ru" allow="fullscreen" allowfullscreen></iframe>
+<div id="bar"><span id="hint"></span><span class="ctl"><span class="seg" role="group" aria-label="Язык"><button type="button" id="lkk" data-l="kk" aria-pressed="false" lang="kk">Қазақша</button><button type="button" id="lru" data-l="ru" aria-pressed="true">Русский</button></span><button class="btn" id="full" type="button" data-kk="Толық экран">На весь экран</button><a class="btn" href="#film" style="text-decoration:none;display:inline-flex;align-items:center" data-kk="Бейнеролик">К ролику</a></span></div>
+</section>
+<section class="tint" id="film"><div class="in">
+<h2 data-kk="Барлық мүмкіндік 3,5 минутта">Все функции за 3,5 минуты</h2>
+<video controls preload="metadata" playsinline poster="film.jpg" src="film.mp4"><track kind="captions" srclang="ru" label="Русский" src="film.ru.vtt"><track kind="captions" srclang="kk" label="Қазақша" src="film.kk.vtt"></video>
+<p data-kk="Дыбысы орысша, қазақша субтитрді ойнатқышта қосуға болады.">Голос русский. Субтитры на русском и казахском включаются в плеере.</p>
+</div></section>
+<section><div class="in">
+<h2 data-kk="Бұл қалай жұмыс істейді">Как это работает</h2>
+<ol class="flow">
+<li><h3 data-kk="Құжаттар">Документы</h3><p data-kk="Ғимарат иесі жобалық құжаттама мен энергия шоттарын жүктейді.">Владелец здания загружает проектную документацию и счета за энергию.</p></li>
+<li><h3 data-kk="Модель">Модель</h3><p data-kk="ЖИ ғимаратты қабырға қабаттарымен бірге құрып, нені таппағанын белгілейді.">ИИ собирает здание со слоями стен и помечает, чего не нашёл.</p></li>
+<li><h3 data-kk="Есеп">Расчёт</h3><p data-kk="Есептеу бағдарламасы ғимараттың толық бір жылын ай сайын есептейді.">Расчётная программа считает целый год жизни здания, месяц за месяцем.</p></li>
+<li class="hot"><h3 data-kk="Шешім">Решение</h3><p data-kk="Қай шара көбірек үнемдейтіні және қанша материал керегі көрінеді.">Видно, какие меры экономят больше и сколько нужно материалов.</p></li>
+<li><h3 data-kk="Инженер">Инженер</h3><p data-kk="Нәтижені тексеріп, оған қол қояды.">Проверяет результат и подписывает его.</p></li>
+</ol></div></section>
+<section class="tint"><div class="in two">
+<div><h2 data-kk="Қазір не есептеледі">Что уже считается</h2><ul>
+<li data-kk="«Сызбадан модельге» және «Ғимаратты сызыңыз» көрсетілімдерінде есеп бірден жүреді: Астана мен Алматының климаты, ҚР нормалары, теңгемен тарифтер.">В «От чертежа к модели» и «Нарисуйте здание» расчёт идёт сразу: климат Астаны и Алматы, нормы РК, тарифы в тенге.</li>
+<li data-kk="ҚБТУ институтының сандары EST Group есебінен алынып, рубльден 24.12.2026 күнгі 5,58 ₸ бағамымен қайта есептелген.">Цифры института КБТУ взяты из расчёта EST Group и пересчитаны из рублей по курсу 5,58 ₸ на 24.12.2026.</li></ul></div>
+<div><h2 data-kk="Әзірге не сценарий">Что пока показано как сценарий</h2><ul>
+<li data-kk="Сызбаны ЖИ-дің оқуы сценарий бойынша көрсетілген, мектеп пен оның құжаттары ойдан алынған.">Чтение чертежей идёт по сценарию, школа и её документы придуманы.</li>
+<li data-kk="«Жанды макет» пен «Қысқы түндегі жылу» ішіндегі жылу түстері шартты.">Цвета тепла в «Живом макете» и «Тепле зимней ночью» условные.</li>
+<li data-kk="Бастапқы деректер үлгілік, нәтижені инженер растауы керек.">Исходные данные типовые, результат должен подтвердить инженер.</li></ul></div>
+</div></section>
+<footer class="src">LEED: зарегистрированный знак U.S. Green Building Council, демонстрация с ним не связана. 3D: three.js, лицензия MIT. Шрифты: Golos Text, Oswald, Onest, Sofia Sans, лицензия OFL.</footer>
+<script>{
+const H={d:['Нажмите на заштрихованную стену и выберите материал. «Дальше» ведёт по шагам.','Штрихталған қабырғаны басып, материалын таңдаңыз. «Келесі» қадам бойынша жүргізеді.'],a:['«Дальше» ведёт по шагам. В конце потяните границу «Было» и «Стало».','«Әрі қарай» қадам бойынша жүргізеді. Соңында шекараны жылжытыңыз.'],b:['Подождите или нажмите «Дальше». В конце потяните границу по зданию.','Күтіңіз немесе «Әрі қарай» басыңыз. Соңында шекараны ғимарат бойымен жылжытыңыз.'],c:['Нарисуйте контур здания мышью или пальцем либо выберите готовый.','Ғимарат контурын тінтуірмен не саусақпен сызыңыз немесе дайынын таңдаңыз.']};
+const $=i=>document.getElementById(i),live=$('live'),hint=$('hint'),btns=[...document.querySelectorAll('#pick button')],langs=[...document.querySelectorAll('.seg button')],tx=[...document.querySelectorAll('[data-kk]')];
+tx.forEach(e=>e.dataset.ru=e.textContent);
+let cur='d',lang='ru';live.dataset.v='d';
+const paint=()=>{hint.textContent=H[cur][lang==='kk'?1:0]};
+const setL=l=>{lang=l;document.documentElement.lang=l;langs.forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));tx.forEach(e=>e.textContent=e.dataset[l]);paint();live.contentWindow?.postMessage({lang:l},'*')};
+langs.forEach(b=>b.addEventListener('click',()=>setL(b.dataset.l)));
+live.addEventListener('load',()=>setL(lang));
+btns.forEach(b=>b.addEventListener('click',()=>{cur=b.dataset.v;btns.forEach(x=>x.setAttribute('aria-pressed',x===b));paint();if(live.dataset.v!==cur){live.dataset.v=cur;live.src=cur+'.html#'+lang}$('stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}));
+$('full').addEventListener('click',()=>live.requestFullscreen?.().catch(()=>{}));
+paint();
+}</script>
+</body>
+</html>

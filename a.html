@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Живой макет. Энергорасчёт здания</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{
+  --ink:#17211f; --soft:#4f5b58; --faint:#66716e; --line:#c3c9c6;
+  --bg:#e9ebe9; --green:#00887a; --green-deep:#004a42; --heat:#dd5a34;
+  --pad:64px;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+  font-family:'Golos Text',sans-serif;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;transition:opacity .28s ease;outline:none}
+#scene:active{cursor:grabbing}
+#scene.dim{opacity:0}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible,[role=slider]:focus-visible{outline:3px solid var(--green);outline-offset:4px}
+
+.brand{position:fixed;left:var(--pad);top:48px;font-weight:700;font-size:24px;letter-spacing:-.01em;pointer-events:none}
+.brand span{font-weight:400;color:var(--soft);margin-left:14px}
+.lang{position:fixed;right:var(--pad);top:36px;display:flex;gap:4px;padding:4px;border-radius:8px;background:#dce2df;z-index:3}
+.lang button{height:48px;padding:0 18px;border-radius:5px;font-size:19px;font-weight:550;color:var(--soft);transition:background .2s,color .2s}
+.lang button:hover{color:var(--ink)}
+.lang button[aria-pressed=true]{background:#fbfbfa;color:var(--ink)}
+
+/* Рассказ слева */
+.story{position:fixed;left:var(--pad);top:17.5vh;width:456px;pointer-events:none}
+.story h1{font-size:64px;line-height:1.04;font-weight:650;letter-spacing:-.03em;text-wrap:balance}
+.story .lead{margin-top:20px;font-size:24px;line-height:1.4;color:var(--soft);text-wrap:pretty}
+.swap{display:grid;margin-top:36px}
+.swap>*{grid-area:1/1;transition:opacity .45s ease,transform .6s cubic-bezier(.2,.8,.2,1)}
+.swap>.off{opacity:0;transform:translateY(12px);visibility:hidden;transition:opacity .2s,transform .2s,visibility 0s .2s}
+.todo{list-style:none;padding:0;display:grid;gap:16px;align-content:start}
+.todo li{display:grid;grid-template-columns:28px 1fr;gap:14px;font-size:21px;line-height:1.35;color:var(--faint);transition:color .3s;text-wrap:balance}
+.todo li.now,.todo li.done{color:var(--ink)}
+.todo svg{width:28px;height:28px;overflow:visible;fill:none;stroke-width:2}
+.todo circle{stroke:var(--line)}
+.todo .arc{stroke:var(--ink);stroke-dasharray:69;stroke-dashoffset:69;transform:rotate(-90deg);transform-origin:14px 14px}
+.todo .tick{stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:18;stroke-dashoffset:18;transition:stroke-dashoffset .3s ease}
+.todo li.done .tick{stroke-dashoffset:0}
+.year{margin-top:32px}
+.year .cap{font-size:19px;color:var(--soft)}
+.year .sum{font-size:52px;font-weight:650;letter-spacing:-.03em;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.result .cap{font-size:24px;color:var(--green-deep);font-weight:550}
+.result .big{font-size:90px;line-height:1;font-weight:700;letter-spacing:-.04em;color:var(--green);white-space:nowrap;font-variant-numeric:tabular-nums;margin:8px 0 10px -4px}
+.result .pct{font-size:24px;line-height:1.35;color:var(--green-deep)}
+.cmp{margin-top:32px;display:grid;gap:18px}
+.cmp div{display:grid;grid-template-columns:1fr auto;align-items:baseline;font-size:21px;row-gap:8px}
+.cmp b{font-weight:600;font-variant-numeric:tabular-nums}
+.cmp i{grid-column:1/-1;height:10px;width:100%;background:#98a19e;display:block}
+.cmp .after i{background:var(--green);width:69.8%}
+
+/* Пояснение к цветам */
+.key{position:fixed;right:calc(var(--pad) + 292px);top:38px;display:grid;gap:10px;justify-items:end;font-size:17px;color:var(--soft);transition:opacity .5s;pointer-events:none;text-align:right}
+.key.off{opacity:0}
+.key p{display:flex;align-items:center;gap:10px}
+.key s{display:block;width:20px;height:20px;background:#fbfbfa;box-shadow:0 0 0 1px #aeb6b3 inset;margin-left:14px}
+.key s.h{background:var(--heat);box-shadow:none}
+.key .ramp{width:120px;height:10px;background:linear-gradient(90deg,#f4efe9,#f0b795,#e07a4b,#c63f22)}
+
+/* Ручка «Было / Стало» */
+.wipe{position:fixed;top:0;width:64px;margin-left:-32px;cursor:ew-resize;touch-action:none;transition:opacity .4s;z-index:2}
+.wipe.off{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+.wipe::before{content:'';position:absolute;left:31px;top:0;bottom:32px;width:2px;background:var(--green)}
+.wipe .knob{position:absolute;left:0;bottom:0;width:64px;height:64px;border-radius:50%;background:var(--green);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,50,44,.28)}
+.wipe:hover .knob,.wipe:active .knob{background:var(--green-deep)}
+.wipe svg{width:34px;height:20px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.wipe span{position:absolute;bottom:16px;font-size:21px;font-weight:600;line-height:32px;color:var(--green-deep);white-space:nowrap}
+.wipe .l{right:78px}.wipe .r{left:78px}
+
+/* Управление */
+.bar{position:fixed;left:var(--pad);right:var(--pad);bottom:62px;display:flex;align-items:flex-end;gap:48px;z-index:3}
+.steps{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.steps button{height:60px;text-align:left;font-size:21px;color:var(--faint);position:relative;padding:12px 0 0;white-space:nowrap}
+.steps button::before,.steps button i{content:'';position:absolute;left:0;top:0;height:4px;width:100%;background:#cdd2d0}
+.steps button i{background:var(--green);transform:scaleX(var(--p,0));transform-origin:0 0}
+.steps button[aria-current=step]{color:var(--ink);font-weight:600}
+.steps button:hover{color:var(--ink)}
+.go{display:flex;gap:12px}
+.go button{height:64px;min-width:64px;font-size:21px;font-weight:550;border-radius:8px;display:grid;place-items:center;transition:background .2s,color .2s}
+.go .icon{color:var(--green-deep);background:#dce2df}
+.go .icon:hover{background:#ccd6d2}
+.go .icon:disabled{color:#a5aeab;background:#e1e5e3;cursor:default}
+.go svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.go .next{background:var(--green);color:#fff;padding:0 34px;min-width:176px}
+.go .next:hover{background:var(--green-deep)}
+.note{position:fixed;left:var(--pad);right:var(--pad);bottom:22px;font-size:15px;line-height:1.35;color:var(--soft);z-index:3}
+
+@media (max-height:860px) and (min-width:1000px){
+  :root{--pad:40px}
+  .brand{top:28px;font-size:19px}
+  .story{width:324px;top:14vh}
+  .story h1{font-size:44px}.story .lead{font-size:18px;margin-top:12px}
+  .swap{margin-top:24px}
+  .todo{gap:11px}.todo li{font-size:16.5px;grid-template-columns:24px 1fr;gap:11px}.todo svg{width:23px;height:23px}
+  .year{margin-top:22px}.year .cap{font-size:16px}.year .sum{font-size:38px}
+  .result .cap,.result .pct{font-size:18px}.result .big{font-size:63px;margin-left:-2px}
+  .cmp{margin-top:22px;gap:12px}.cmp div{font-size:17px;row-gap:6px}.cmp i{height:8px}
+  .lang{top:14px}.lang button{font-size:17px;padding:0 13px}
+  .key{top:20px;right:calc(var(--pad) + 236px);font-size:14px;gap:6px}
+  .bar{bottom:58px;gap:32px}.steps button{height:52px;font-size:17px;padding-top:10px}
+  .go button{height:52px;min-width:52px;font-size:18px}.go .next{min-width:140px;padding:0 26px}
+  .note{bottom:14px;font-size:13px}
+  .wipe span{font-size:18px}
+}
+@media (max-width:999px){
+  :root{--pad:28px}
+  .brand{top:20px;font-size:18px}
+  .story{top:auto;bottom:134px;height:252px;width:auto;right:var(--pad)}
+  .story h1{font-size:36px}.story .lead{font-size:17px;margin-top:6px;max-width:600px}
+  .swap{margin-top:16px}
+  .todo{gap:9px}.todo li{font-size:16px;grid-template-columns:22px 1fr;gap:10px}.todo svg{width:21px;height:21px}
+  .work{display:grid;grid-template-columns:1fr auto;gap:20px}
+  .year{margin-top:0;text-align:right}.year .cap{font-size:15px}.year .sum{font-size:34px}
+  .result{display:grid;grid-template-columns:auto 1fr;column-gap:32px;align-items:end}
+  .result .cap,.result .pct{font-size:16px}.result .big{font-size:56px;margin:2px 0 4px -2px}
+  .cmp{margin-top:0;gap:8px}.cmp div{font-size:15px;row-gap:4px}.cmp i{height:7px}
+  .lang{top:12px}.lang button{font-size:16px;padding:0 12px}
+  .key{top:50px;left:var(--pad);right:auto;justify-items:start;text-align:left;font-size:13px;gap:5px}.key s{width:14px;height:14px;margin-left:8px}.key .ramp{width:80px;height:8px}
+  .bar{bottom:74px;gap:18px}.steps{gap:10px}.steps button{height:56px;font-size:14px;padding-top:10px}
+  .go{gap:8px}.go button{height:56px;min-width:52px;font-size:17px}.go .next{min-width:112px;padding:0 20px}
+  .note{bottom:12px;font-size:12.5px}
+  .wipe span{font-size:17px}
+}
+@media (max-width:640px){
+  .steps button{font-size:0}.steps button{height:48px}
+  .brand span{display:none}.key{top:76px}
+  .result{display:block}.cmp{display:none}.year{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="scene" data-ru-label="Объёмный макет здания института КБТУ. Поверните его пальцем или мышью." data-kk-label="ҚБТУ институты ғимаратының көлемді макеті. Оны саусақпен немесе тінтуірмен бұрыңыз."></canvas>
+
+<div class="brand">EST Group<span id="name"></span></div>
+<div class="lang" id="lang" role="group" aria-label="Тіл / Язык"></div>
+
+<section class="story" aria-live="polite">
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+  <div class="swap">
+    <div class="work" id="work">
+      <ul class="todo" id="todo"></ul>
+      <div class="year" id="year" hidden>
+        <p class="cap" id="yearCap"></p>
+        <p class="sum" id="yearSum"></p>
+      </div>
+    </div>
+    <div class="result off" id="result">
+      <div>
+        <p class="cap" data-ru="Экономия" data-kk="Үнем"></p>
+        <p class="big" id="big"></p>
+        <p class="pct" data-ru="в год, это на 30&nbsp;% меньше" data-kk="жылына, шығын 30&nbsp;%-ға азаяды"></p>
+      </div>
+      <div class="cmp">
+        <div class="before"><span data-ru="Было" data-kk="Бұрын"></span><b id="was"></b><i></i></div>
+        <div class="after"><span data-ru="Стало" data-kk="Кейін"></span><b id="now"></b><i></i></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="key off" id="key" aria-hidden="true">
+  <p><span data-ru="Расходы по месяцам, млн ₸" data-kk="Айлар бойынша шығын, млн ₸"></span><s></s><span data-ru="Электричество" data-kk="Электр энергиясы"></span><s class="h"></s><span data-ru="Тепло" data-kk="Жылу"></span></p>
+  <p><span data-ru="Потери тепла, цвет условный: меньше" data-kk="Жылу ысырабы, түсі шартты: аз"></span><span class="ramp"></span><span data-ru="больше" data-kk="көп"></span></p>
+</div>
+
+<div class="wipe off" id="wipe" role="slider" tabindex="0" data-ru-label="Сравнить: было и стало" data-kk-label="Салыстыру: бұрын және кейін" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <span class="l" data-ru="Было" data-kk="Бұрын"></span>
+  <div class="knob"><svg viewBox="0 0 34 20"><path d="M9 3 2 10l7 7M25 3l7 7-7 7"/></svg></div>
+  <span class="r" data-ru="Стало" data-kk="Кейін"></span>
+</div>
+
+<nav class="bar" data-ru-label="Шаги" data-kk-label="Қадамдар">
+  <div class="steps" id="steps"></div>
+  <div class="go">
+    <button class="icon" id="restart" data-ru-label="Начать сначала" data-kk-label="Басынан бастау"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.6h4.6"/></svg></button>
+    <button class="icon" id="back" data-ru-label="Назад" data-kk-label="Артқа"><svg viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7"/></svg></button>
+    <button class="next" id="next"></button>
+  </div>
+</nav>
+<p class="note" id="note"></p>
+<script type="module" src="a.js"></script>
+</body>
+</html>

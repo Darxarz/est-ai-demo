@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title data-ru="Нарисуйте здание. EST Group" data-kk="Ғимаратыңызды сызыңыз. EST Group">Нарисуйте здание. EST Group</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<style>
+:root{
+  --green:#004A42; --deep:#003A34; --line:rgba(226,244,238,.26); --chalk:#F4FAF7; --mint:#A9CFC5; --coral:#FF7450; --ink:#06302B;
+  --tap:max(51px,3.5rem);
+}
+/* Всё в rem: 16px при 1920x1080, пропорционально на других экранах */
+html{font-size:clamp(13px,min(.8334vw,1.4815vh),34px)}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{height:100vh;height:100dvh;overflow:hidden;background:var(--green);color:var(--chalk);font:400 1.25rem/1.4 Onest,system-ui,sans-serif;
+  display:grid;grid-template-columns:minmax(0,1fr) 32.5rem;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:disabled{opacity:.35;cursor:default}
+
+/* Доска */
+#board{position:relative;min-width:0;overflow:hidden}
+#board canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#gl{touch-action:none;cursor:crosshair}
+.built #gl{cursor:grab}
+.built #gl:active{cursor:grabbing}
+#ink{pointer-events:none}
+.top{position:absolute;left:3rem;right:2.5rem;top:2.25rem;display:flex;align-items:center;gap:1.25rem;pointer-events:none}
+.top>*{pointer-events:auto}
+.brand{font-weight:700;font-size:1.6rem;letter-spacing:-.01em;margin-right:auto;pointer-events:none;white-space:nowrap}
+.ctl{display:flex;align-items:center;height:var(--tap);border:1.5px solid var(--line);border-radius:.5rem;background:var(--green)}
+.ctl button{height:100%;min-width:var(--tap);padding:0 1.25rem;border-radius:.4rem;white-space:nowrap}
+.ctl button[aria-pressed=true]{background:var(--chalk);color:var(--ink);font-weight:600}
+#floors{min-width:7.6rem;text-align:center;font-weight:600;white-space:nowrap}
+.step{font-size:2rem;line-height:1;padding:0!important}
+.foot{position:absolute;left:3rem;right:2.5rem;bottom:1.5rem}
+.row{display:flex;gap:.75rem;align-items:stretch}
+.preset{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:.35rem;height:6.25rem;min-width:8.5rem;padding:.8rem .9rem .6rem;border-radius:.5rem;
+  border:1.5px solid var(--line);background:var(--green);font-size:1.0625rem;white-space:nowrap;line-height:1.2}
+.preset svg{height:2.7rem;width:5rem;overflow:visible}
+.preset path{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.preset[aria-pressed=true]{border-color:var(--chalk)}
+.preset[aria-pressed=true] path{fill:rgba(244,250,247,.22)}
+.preset.own path{stroke-linecap:round}
+.note{margin-top:1.1rem;font-size:max(12px,.95rem);line-height:1.35;color:var(--mint)}
+.lab{position:absolute;left:0;top:0;padding:.15rem .5rem;background:rgba(0,74,66,.82);box-shadow:0 0 .7rem .25rem rgba(0,74,66,.82);border-radius:.6rem;white-space:nowrap;font-size:1.3rem;line-height:1.2;opacity:0;pointer-events:none;will-change:transform}
+.lab b{font-weight:700;font-size:2.1rem;letter-spacing:-.02em;color:#FF8A69}
+.lab b.ok{color:var(--chalk)}
+.lab i{font-style:normal;font-size:1.5rem;color:var(--mint)}
+.say{position:absolute;left:50%;top:21%;transform:translate(-50%,-50%);text-align:center;font-size:2rem;line-height:1.3;pointer-events:none;opacity:0;transition:opacity .35s;max-width:36rem;width:80%}
+.say.on{opacity:1}
+
+/* Правая колонка: как штамп чертежа */
+#panel{position:relative;border-left:1.5px solid var(--line);padding:2.25rem 2.5rem 1.5rem;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--green)}
+h1{font-size:4.1rem;line-height:1.02;font-weight:650;letter-spacing:-.03em;text-wrap:balance}
+.lead{margin-top:1.4rem;font-size:1.5rem;line-height:1.4;color:#D3E8E1}
+html[lang=kk] h1{font-size:3.45rem;line-height:1.08}
+h2{font-size:2.25rem;line-height:1.1;font-weight:650;letter-spacing:-.02em}
+.steps{list-style:none;padding:0;margin-top:1rem}
+.steps li{display:flex;gap:.7rem;align-items:center;min-height:1.9rem;opacity:.35;transition:opacity .4s;font-size:1.2rem}
+.steps li.on{opacity:1}
+.steps svg{width:1.25rem;height:1.25rem;flex:none}
+.steps path{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .45s}
+.steps .on path{stroke-dashoffset:0}
+.res{margin-top:1rem;padding-top:.95rem;border-top:1.5px solid var(--line);transition:opacity .4s}
+#introRes{margin-top:2rem;padding-top:1.6rem}#introRes .bars{height:12rem}
+.cap{color:var(--mint);font-size:1.0625rem;line-height:1.3}
+.nums{display:flex;align-items:flex-end;gap:1.6rem;margin-top:.35rem;height:4.2rem}
+.nums div{line-height:1}
+.nums small{display:block;font-size:1.0625rem;color:var(--mint);margin-bottom:.3rem}
+.nums b{font-weight:600;font-size:2.5rem;letter-spacing:-.03em;transition:font-size .3s}
+.nums .now b{font-size:2.5rem}
+.nums .pct{margin-left:auto}
+.nums .pct b{font-size:4.4rem;font-weight:650;letter-spacing:-.045em}
+.nums.wide{gap:1rem}.nums.wide .pct b{font-size:3.9rem}
+.nums.any .was b{color:var(--mint);font-weight:500}
+.money{margin-top:.45rem;min-height:2.55rem;display:flex;align-items:last baseline;justify-content:space-between;gap:.5rem;font-size:1.0625rem;line-height:1.2;color:var(--mint);white-space:nowrap}
+.money span{margin-right:auto;white-space:normal;min-width:0;text-wrap:balance}.money em{font-style:normal}
+.money b{font-weight:650;font-size:1.9rem;letter-spacing:-.025em;color:var(--chalk);white-space:nowrap}
+.bars{display:flex;gap:.45rem;margin-top:.8rem;height:6.6rem}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:.9rem;line-height:1;color:var(--mint)}
+.bars span{flex:1;position:relative;margin-bottom:.45rem;border-bottom:1.5px solid var(--line)}
+.bars small{font-size:inherit}
+.bars i{position:absolute;left:0;right:0;bottom:0;height:0;transition:height .5s cubic-bezier(.2,.7,.2,1)}
+.bars .was{border:1.5px solid rgba(226,244,238,.55);border-bottom:0}
+.bars .now{background:var(--chalk)}
+.do{margin-top:.9rem;transition:opacity .4s}
+.do header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:.25rem}
+.do h3{font-size:1.4rem;font-weight:650}
+.do .m{padding:0;display:flex;align-items:center;width:100%;min-height:max(48px,3.15rem);gap:.8rem;text-align:left;border-top:1px solid rgba(226,244,238,.16);line-height:1.15;font-size:1.2rem}
+.m span{flex:1;text-wrap:balance}
+.m em{font-style:normal;color:var(--mint);font-size:1.0625rem;white-space:nowrap}
+.m u{flex:none;width:3.4rem;height:1.9rem;border-radius:1rem;border:1.5px solid rgba(226,244,238,.6);position:relative;transition:background .2s}
+.m u:after{content:"";position:absolute;left:.25rem;top:50%;width:1.25rem;height:1.25rem;margin-top:-.625rem;border-radius:50%;background:var(--chalk);transition:transform .22s,background .2s}
+.m[aria-pressed=true] u{background:var(--chalk)}
+.m[aria-pressed=true] u:after{transform:translateX(1.45rem);background:var(--green)}
+#why{margin-top:.4rem;min-height:2.6em}
+.acts{display:flex;gap:.75rem;margin-top:auto;padding-top:1rem}
+.btn{min-height:max(48px,4rem);padding:0 1.4rem;border-radius:.5rem;border:1.5px solid rgba(226,244,238,.6);font-weight:600;font-size:1.25rem;white-space:nowrap;flex:1}
+.btn.main{background:var(--chalk);border-color:var(--chalk);color:var(--ink)}
+.live{transition:opacity .3s;margin-top:2rem;display:grid;gap:0}
+.live div{display:flex;justify-content:space-between;align-items:baseline;border-top:1.5px solid var(--line);padding:.7rem 0;font-size:1.3rem}
+.live b{font-weight:600;font-size:2.25rem;letter-spacing:-.02em}
+#intro .steps{margin-top:2rem}
+#intro,#drawing,#result{display:flex;flex-direction:column;flex:1;min-height:0}
+
+/* Лист расчёта */
+dialog{border:0;padding:0;margin:auto;width:min(78rem,94vw);height:min(62rem,94vh);max-width:none;max-height:none;background:#fff;color:var(--ink);border-radius:.25rem}
+dialog::backdrop{background:rgba(0,40,36,.72)}
+dialog[open]{display:flex;flex-direction:column}
+.sheet{flex:1;min-height:0;overflow:auto;padding:0 3rem 2rem;font-size:1.08rem;line-height:1.4;touch-action:pan-y;-webkit-user-select:text;user-select:text}
+.shead{display:flex;gap:2rem;align-items:flex-start;justify-content:space-between;padding:2rem 3rem 1.25rem;border-bottom:1.5px solid #C9DAD5}
+.shead p{margin-top:.4rem;font-size:1.08rem;color:#3A5F58}
+.sheet ul{padding-left:1.2rem}.sheet li{margin-top:.35rem}
+.sheet h3{font-size:1.2rem;font-weight:650;margin:1.5rem 0 .4rem}
+.sheet table{width:100%;border-collapse:collapse}
+.sheet td,.sheet th{padding:.42rem .5rem .42rem 0;border-top:1px solid #C9DAD5;text-align:right;font-weight:400;vertical-align:top}
+.sheet th{color:#4C716A}
+.sheet td:first-child,.sheet th:first-child{text-align:left}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 3rem}
+.cols svg{width:100%;height:15rem;margin-top:1rem}
+.cols>div{min-width:0}.fine{margin-top:.6rem;color:#3A5F58}.sheet .sum td{font-weight:600}.sheet td:not(:first-child){white-space:nowrap}
+.formula{font-size:1.2rem;line-height:1.6;background:#EEF5F2;padding:.9rem 1.2rem;border-radius:.25rem}
+.tw{overflow-x:auto}
+.sign{display:flex;gap:1.5rem;padding:2.2rem 3rem 1.6rem;align-items:flex-end;border-top:1.5px solid #C9DAD5;font-size:1.15rem;font-weight:600}
+.sign span{white-space:nowrap}
+.sign i{flex:1;border-bottom:1.5px solid var(--ink)}
+.sign i:last-child{flex:.35}
+.close{flex:none;min-height:var(--tap);padding:0 1.5rem;border:1.5px solid var(--ink);border-radius:.5rem;font-weight:600;background:#fff}
+.close:focus-visible{outline-color:var(--green)}
+
+/* Невысокий экран: меры в две колонки */
+@media (max-height:860px) and (min-width:1000px){
+  #panel{padding:1.5rem 1.75rem 1.25rem}
+  h1{font-size:3.4rem}html[lang=kk] h1{font-size:2.95rem}
+  .steps{margin-top:.6rem}.steps li{min-height:1.75rem}
+  .res{margin-top:.8rem;padding-top:.8rem}.bars{height:5rem;margin-top:.6rem}
+  .lead{margin-top:.9rem;font-size:1.4rem}#intro .steps{margin-top:1.1rem}#introRes{margin-top:1rem;padding-top:.9rem}#introRes .bars{height:9.5rem}
+  .do{margin-top:.8rem}
+  .list{display:grid;grid-template-columns:1fr 1fr;gap:0 1.25rem}
+  .m[data-id=auto]{order:1;grid-column:1/-1}
+  .do .m{font-size:1rem;gap:.5rem}.m em{display:none}.do .cap{display:none}.do #why{display:block;margin-top:.3rem;min-height:0}
+  .m u{width:2.7rem}.m[aria-pressed=true] u:after{transform:translateX(.75rem)}
+  .acts{padding-top:.6rem}
+  .preset{min-width:0;padding-inline:.8rem;height:5.6rem}.preset svg{height:2.2rem}
+  .top{top:1.5rem;left:2rem;right:1.75rem}.foot{left:2rem;right:1.75rem;bottom:1.1rem}.note{margin-top:.8rem}
+}
+/* Узкое окно: доска сверху, колонка снизу */
+@media (max-width:999px){
+  body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  #panel{border-left:0;border-top:1.5px solid var(--line);padding:1rem 1.25rem;height:32.4rem}
+  .top{left:1.25rem;right:1.25rem;top:1rem;gap:.6rem}.foot{left:1.25rem;right:1.25rem;bottom:.8rem}.note{margin-top:.6rem}
+  .ctl button{padding:0 .7rem;font-size:1.1rem}.ctl .step{font-size:1.8rem}#floors{min-width:5.2rem;font-size:1.1rem}.brand{font-size:1.4rem}
+  .preset{min-width:0;flex:1;padding:.5rem .3rem .4rem;height:4.7rem;font-size:1rem}.preset svg{height:1.7rem}
+  .lab{font-size:1.15rem}.lab b{font-size:1.6rem}.lab i{font-size:1.2rem}
+  h1{font-size:3rem}html[lang=kk] h1{font-size:2.6rem}h2{font-size:1.7rem}.lead{margin-top:.8rem;font-size:1.3rem}
+  #result{display:grid;grid-template-columns:1fr 1fr;gap:0 1.75rem;align-content:start}
+  #result .acts{grid-column:2;margin:0;padding-top:.5rem}#result .do{grid-column:2;grid-row:1;margin:0}#result .info{grid-column:1;grid-row:1/3}
+  .do header,#why{display:none}.do .m:first-child{border-top:0}.do .m{min-height:48px;font-size:1.1rem}.m em{display:none}
+  .steps{margin-top:.4rem}.steps li{min-height:1.55rem;font-size:1.05rem}.steps svg{width:1rem;height:1rem}
+  .res{margin-top:.6rem;padding-top:.6rem}.nums b,.nums .now b{font-size:2rem}.nums .pct b{font-size:3rem}.nums{height:3.3rem;gap:1.1rem}.money{font-size:1rem;margin-top:.5rem}.money b{font-size:1.5rem}
+  .bars{height:6.2rem;margin-top:.6rem;gap:.3rem}.bars div{font-size:.8rem}
+  .btn{padding:0 .8rem;font-size:1.1rem;min-height:48px}
+  .live{margin-top:1rem}.live div{padding:.35rem 0}
+  #intro{position:relative;display:block;height:100%}#intro>*{width:calc(50% - .9rem)}#intro .acts{position:absolute;left:0;bottom:0}
+  #intro .steps,#introRes{position:absolute;right:0;margin:0}#intro .steps{top:0}#introRes{top:8.6rem;padding-top:.6rem}#introRes .bars{height:7.4rem}
+  .cols{grid-template-columns:1fr}.sheet{padding:0 1.5rem 1.5rem}.shead{padding:1.25rem 1.5rem 1rem;gap:1rem}.sign{padding:1.8rem 1.5rem 1.2rem;gap:.8rem}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="board" aria-label="Чертёжная доска" data-ru-label="Чертёжная доска" data-kk-label="Сызба тақтасы">
+  <canvas id="gl"></canvas>
+  <canvas id="ink"></canvas>
+  <div id="labs"></div>
+  <p class="say" id="say" role="status"></p>
+  <div class="top">
+    <div class="brand">EST Group</div>
+    <div class="ctl" id="floorCtl" role="group" aria-label="Число этажей" data-ru-label="Число этажей" data-kk-label="Қабат саны">
+      <button class="step" id="less" aria-label="Меньше этажей" data-ru-label="Меньше этажей" data-kk-label="Қабатты азайту">−</button><span id="floors" aria-live="polite"></span><button class="step" id="more" aria-label="Больше этажей" data-ru-label="Больше этажей" data-kk-label="Қабат қосу">+</button>
+    </div>
+    <div class="ctl" id="cities" role="group" aria-label="Город" data-ru-label="Город" data-kk-label="Қала"></div>
+    <div class="ctl" id="langs" role="group" aria-label="Язык" data-ru-label="Язык" data-kk-label="Тіл"></div>
+  </div>
+  <div class="foot">
+    <div class="row" id="presets"></div>
+    <p class="note" data-ru="Демонстрация. Упрощённый помесячный расчёт по методу ISO 13790, исходные данные типовые. Результат показывает расчётный потенциал, его подтверждает инженер." data-kk="Көрсетілім. ISO 13790 әдісімен айлар бойынша жасалған жеңілдетілген есеп, бастапқы деректер типтік. Нәтиже есептік әлеуетті көрсетеді, оны инженер растайды.">Демонстрация. Упрощённый помесячный расчёт по методу ISO 13790, исходные данные типовые. Результат показывает расчётный потенциал, его подтверждает инженер.</p>
+  </div>
+</main>
+<aside id="panel">
+  <section id="intro">
+    <h1 data-ru="Нарисуйте своё здание" data-kk="Ғимаратыңызды сызыңыз">Нарисуйте своё здание</h1>
+    <p class="lead" data-ru="Обведите контур пальцем прямо на доске. ИИ построит модель, посчитает год и найдёт, где уходит тепло." data-kk="Контурды тақтада саусағыңызбен сызыңыз. ЖИ модель құрып, бір жылдық есеп жасайды және жылудың қай жерден кететінін табады.">Обведите контур пальцем прямо на доске. ИИ построит модель, посчитает год и найдёт, где уходит тепло.</p>
+    <ul class="steps"></ul>
+    <div class="res" id="introRes"></div>
+    <div class="acts"><button class="btn main" id="start" data-ru="Начать рисовать" data-kk="Сызуды бастау">Начать рисовать</button></div>
+  </section>
+  <section id="drawing" hidden>
+    <h1 data-ru="Ведите пальцем по доске" data-kk="Тақтада саусағыңызбен сызыңыз">Ведите пальцем по доске</h1>
+    <p class="lead" data-ru="Линия сама станет ровными стенами. Отпустите палец, и здание встанет. Сторона маленькой клетки 5&nbsp;метров." data-kk="Сызық өздігінен түзу қабырғаларға айналады. Саусағыңызды көтерсеңіз, ғимарат тұрғызылады. Кіші торкөздің ені 5&nbsp;метр.">Линия сама станет ровными стенами. Отпустите палец, и здание встанет. Сторона маленькой клетки 5&nbsp;метров.</p>
+    <div class="live">
+      <div><span data-ru="Стены" data-kk="Қабырғалар">Стены</span><b id="lvN">0</b></div>
+      <div><span data-ru="Длина контура" data-kk="Контур ұзындығы">Длина контура</span><b id="lvP">0 м</b></div>
+      <div><span data-ru="Площадь этажа" data-kk="Қабат ауданы">Площадь этажа</span><b id="lvA">0 м²</b></div>
+    </div>
+  </section>
+  <section id="result" hidden>
+    <div class="info">
+      <h2 id="name"></h2>
+      <ul class="steps"></ul>
+      <div class="res" id="res">
+        <p class="cap" data-ru="Тепло на отопление за год, тыс. кВт·ч" data-kk="Жылытуға кететін жылу, жылына мың кВт·сағ">Тепло на отопление за год, тыс. кВт·ч</p>
+        <div class="nums"><div class="was"><small></small><b></b></div><div class="now"><small data-ru="Станет" data-kk="Кейін">Станет</small><b></b></div><div class="pct"><b></b></div></div>
+        <p class="money"><span></span><em data-ru="примерно" data-kk="шамамен">примерно</em><b></b></p>
+        <div class="bars" role="img" aria-label="Тепло по месяцам" data-ru-label="Тепло по месяцам" data-kk-label="Айлар бойынша жылу"></div>
+      </div>
+    </div>
+    <div class="do">
+      <header><h3 data-ru="Что сделать" data-kk="Не істеу керек">Что сделать</h3><span class="cap" id="effCap" data-ru="экономия, тыс. кВт·ч" data-kk="үнем, мың кВт·сағ">экономия, тыс. кВт·ч</span></header>
+      <div class="list" id="list"></div>
+      <p class="cap" id="why" aria-live="polite"></p>
+    </div>
+    <div class="acts"><button class="btn main" id="auto"></button><button class="btn" id="open" data-ru="Показать расчёт" data-kk="Есепті көрсету">Показать расчёт</button></div>
+  </section>
+</aside>
+<dialog id="dlg" aria-label="Расчёт" data-ru-label="Расчёт" data-kk-label="Есеп">
+  <header class="shead"><div><h2 id="shName"></h2><p id="shSub"></p></div><button class="close" id="shut" data-ru="Закрыть" data-kk="Жабу">Закрыть</button></header>
+  <div class="sheet" id="sheet" tabindex="0"></div>
+  <div class="sign"><span data-ru="Проверил инженер" data-kk="Инженер тексерді">Проверил инженер</span><i></i><span data-ru="Дата" data-kk="Күні">Дата</span><i></i></div>
+</dialog>
+<script type="module" src="c.js"></script>
+</body>
+</html>
