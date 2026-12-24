@@ -20,6 +20,19 @@ export function setLang(l) {
 }
 export const onLang = f => { subs.add(f); return () => subs.delete(f); };
 addEventListener('message', e => { if (e.source === parent && e.data && ok(e.data.lang)) setLang(e.data.lang); });
+// Внутри общей страницы колёсико листает её, а не приближает здание. Приблизить: Ctrl + колёсико, либо просто колёсико на весь экран.
+if (parent !== window) {
+  let full = false, own = 0;
+  addEventListener('message', e => { if (e.source === parent && typeof e.data?.full === 'boolean') full = e.data.full; });
+  addEventListener('wheel', e => {
+    if (full || e.ctrlKey) return;
+    for (let n = e.target; n instanceof Element; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) {   // список внутри демонстрации сначала прокручивается сам
+      if (e.deltaY > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0) { own = e.timeStamp; e.stopPropagation(); return; }
+    }
+    e.preventDefault(); e.stopImmediatePropagation(); if (e.timeStamp - own < 250) { own = e.timeStamp; return; }   // список только что докрутился: страницу не дёргаем
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) parent.postMessage({ at: performance.timeOrigin + e.timeStamp, wheel: e.deltaY * [1, 33, innerHeight][e.deltaMode] }, '*');
+  }, { capture: true, passive: false });
+}
 addEventListener('hashchange', () => setLang(fromHash()));
 export const MONTHS = {
   ru: ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],
