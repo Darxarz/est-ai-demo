@@ -941,7 +941,7 @@ function frame(now) {
   advance(dt); paintUI(); renderFrame();
   calm = raw < .0185 ? calm + 1 : Math.max(0, calm - 8);
   // слабая видеокарта: немного снижаем разрешение вместо рывков
-  if (++frames > 90) { slow = raw > .024 ? slow + 1 : Math.max(0, slow - .5); if (slow > 45 && dpr > .75) { dpr = Math.max(.75, dpr - .15); slow = 0; frames = 0; resize(); } }
+  if (++frames > 90) { slow = raw > .024 ? slow + 1 : Math.max(0, slow - .5); if (slow > 45 && dpr > .75 && !window.__rec) { dpr = Math.max(.75, dpr - .15); slow = 0; frames = 0; resize(); renderFrame(); } }
   const lead = st.first ? st.t0 + 3 : DUR[st.step] + WAIT;
   if (st.auto && st.step < 3 && st.t > lead) next();
 }

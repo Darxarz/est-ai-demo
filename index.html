@@ -20,15 +20,6 @@ h1{font-size:clamp(32px,4.4vw,52px);line-height:1.05;margin:0 0 16px;font-weight
 h2{font-size:clamp(26px,3vw,36px);line-height:1.12;margin:0 0 24px;font-weight:700;letter-spacing:-.015em;text-wrap:balance}
 h3{font-size:20px;line-height:1.25;margin:0 0 6px}
 p{margin:0 0 12px;max-width:68ch}
-header{background:var(--deep);color:#fff;padding-bottom:0}
-header p{color:#c9dfda}
-.pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:32px}
-.pick button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;padding-bottom:16px;border-bottom:6px solid transparent}
-.pick img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;margin-bottom:12px}
-.pick b{font-size:20px;line-height:1.25}
-.pick span{color:#c9dfda;font-size:16px}
-.pick button[aria-pressed=true]{border-color:#fff}
-.pick button:focus-visible{outline:3px solid #fff;outline-offset:4px}
 #stage{padding:0;background:#0b1413}
 #stage iframe{display:block;border:0;width:100%;height:min(86vh,56.25vw);min-height:620px}
 #bar{display:flex;gap:12px 24px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:12px max(5vw,16px);color:#d6e4e0;font-size:16px}
@@ -48,38 +39,71 @@ ol.flow li{margin:0}
 .src{font-size:15px;color:var(--dim)}
 a{color:var(--green)}
 footer{padding:24px max(5vw,16px) 48px}
-@media(max-width:860px){.pick{grid-template-columns:repeat(2,minmax(0,1fr))}.three,.two{grid-template-columns:minmax(0,1fr)}ol.flow{grid-template-columns:minmax(0,1fr)}.pick{gap:10px}.pick span{display:none}.pick b{font-size:16px}#stage iframe{height:82vh}}
+@media(max-width:860px){.three,.two{grid-template-columns:minmax(0,1fr)}ol.flow{grid-template-columns:minmax(0,1fr)}#stage iframe{height:82vh}}
 #film video{display:block;width:100%;aspect-ratio:16/9;background:#0c1512;border-radius:12px;margin:0 0 18px}
-#pick img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
 
-header .in{position:relative}#pick span{display:block}
 .steps p{font-size:17px}
-@media(max-width:860px){#pick span{display:none}}
 /* демонстрация вместе с полосой под ней занимает ровно один экран */
 #stage{display:flex;flex-direction:column;min-height:100svh}#stage iframe{flex:1 1 480px;height:auto;min-height:480px}
 #film{min-height:100svh;display:flex;align-items:center}#film .in{width:100%}#film video{width:min(100%,calc((100svh - 310px)*16/9));min-width:min(100%,480px);height:auto}
 @media(min-width:861px){#bar{flex-wrap:nowrap}#bar .ctl{flex:none;flex-wrap:nowrap}#hint{font-size:15px;line-height:1.3}#film{padding-block:32px}}
 @media(max-width:860px){#stage{min-height:0}#stage iframe{flex:none;height:82svh}#film{min-height:0}#film video{width:100%}}
+/* открывашка: живая сцена на весь экран */
+#hero{position:relative;isolation:isolate;overflow:hidden;min-height:100svh;padding:0;background:#070d16;color:#fff;display:flex;flex-direction:column;justify-content:space-between}
+#bg{position:absolute;z-index:-2;left:0;top:-9%;width:100%;height:100%;object-fit:cover}
+#hero::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(to top,#070d16 9%,rgba(7,13,22,.9) 27%,rgba(7,13,22,.35) 48%,transparent 62%),linear-gradient(to bottom,rgba(7,13,22,.72),transparent 16%)}
+#hero .top{display:flex;align-items:center;gap:12px 24px;padding:20px max(4vw,16px);flex-wrap:wrap}
+.who{font-weight:600;display:flex;align-items:center;gap:12px;margin-right:auto}.who i{width:1px;height:1.1em;background:#8fa3b5}
+.demo{font-size:14px;color:#c4d0da}
+#hero .open{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,34rem);gap:32px 64px;align-items:end;padding:0 max(4vw,16px) clamp(28px,5vh,56px)}
+#hero h1{font-size:clamp(34px,min(4.6vw,8.4vh),76px);max-width:13em;margin-bottom:14px}
+#hero p{color:#d3dde5;font-size:clamp(17px,1.35vw,22px);margin-bottom:24px;text-wrap:balance}
+.btn.line{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px #a9b8c5}a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.gain{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;color:#fff;text-decoration:none}.gain:focus-visible{outline:3px solid #fff;outline-offset:8px}
+.gain>span{border-top:3px solid #ff9a3d;padding-top:12px}.gain>span+span{border-color:#4fc4b3}
+.gain b{display:block;font:600 clamp(38px,3.6vw,60px)/1.1 'Oswald',sans-serif;white-space:nowrap;margin-bottom:6px}.gain span span{color:#d3dde5;font-size:16px;line-height:1.35;display:block}
+.tabs{display:flex;gap:4px;flex:none}.tabs button{all:unset;box-sizing:border-box;cursor:pointer;min-height:46px;padding:0 14px;display:flex;align-items:center;border-radius:6px;font-weight:600;color:#b9cbc6;white-space:nowrap}.tabs button:hover{color:#fff}.tabs button[aria-pressed=true]{background:#d6e4e0;color:#0b1413}.tabs button:focus-visible{outline:3px solid #4fc4b3;outline-offset:-3px}
+html:lang(kk) #hero h1{font-size:clamp(30px,min(3.4vw,6.4vh),58px);max-width:17em}
+html:lang(kk) .gain b{font-size:clamp(25px,2.5vw,42px)}
+#hint{flex:1 1 0;text-align:right}@media(max-width:1500px){#hint{display:none}}
+@media(max-width:860px){.tabs{flex:1 1 100%;flex-wrap:wrap}.tabs button{padding:0 10px;font-size:15px}#hero .open{grid-template-columns:minmax(0,1fr)}#bg{top:-22%}.who{font-size:15px;width:100%}.demo{margin-right:auto;color:#fff}#hero::after{background:linear-gradient(to top,#070d16 30%,rgba(7,13,22,.88) 56%,transparent 80%),linear-gradient(to bottom,rgba(7,13,22,.85),transparent 24%)}}
+/* два вида экономии и разработчики */
+@media(min-width:861px){#save{min-height:100svh;display:flex;align-items:center}#save .in{width:100%}#save h2{font-size:clamp(34px,3.6vw,56px);margin-bottom:clamp(28px,6vh,64px)}#save h3{font-size:clamp(22px,1.9vw,30px)}}
+.big{display:block;font:600 clamp(56px,7vw,104px)/1.1 'Oswald',sans-serif;color:var(--hot);margin:4px 0 16px}.eco+.eco .big{color:var(--green)}
+.two{gap:48px 72px}.bars{margin:0 0 20px}.bars p{display:grid;grid-template-columns:1fr auto;max-width:none;margin:0 0 14px}.bars i{grid-column:1/-1;height:18px;width:var(--w);background:light-dark(#b9c6c2,#4a605a);margin-top:6px}.bars .after i{background:var(--hot)}.eco+.eco .after i{background:var(--green)}
+.co{font-size:clamp(24px,2.2vw,32px);margin-bottom:10px}
+.nums{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:16px 40px;margin:24px 0 0}.nums dt{font:600 clamp(36px,3.4vw,54px)/1.1 'Oswald',sans-serif;color:var(--green);white-space:nowrap}.nums dd{margin:4px 0 0;max-width:10.5em;font-size:16px;line-height:1.35}
+@media(max-width:560px){.nums{grid-template-columns:repeat(2,auto)}}
 video::cue{font:500 58% 'Golos Text',sans-serif;line-height:1.35;color:#fff;background:rgba(8,18,15,.9)}
 </style>
 </head>
 <body>
-<header><div class="in">
-<h1 data-kk="ЖИ ғимараттың моделін сызба бойынша құрып, шығынын есептейді">ИИ строит модель здания по чертежам и считает его расходы</h1>
-<p data-kk="Жұмыс істейтін төрт көрсетілім, барлық сома теңгемен. Біріншісін ашыңыз: ЖИ құжаттарды оқиды, ғимаратты құрады, ал білмеген материалын сізден сұрайды.">Четыре рабочие демонстрации, все суммы в тенге. Начните с первой: ИИ читает документы, строит здание, а материал, которого не нашёл, просит указать вас.</p>
-<div class="pick" id="pick">
-<button type="button" id="pd" data-v="d" aria-pressed="true"><img src="d.jpg" alt="Подробная модель школы, выросшая из чертежа" width="960" height="540"><b data-kk="Сызбадан модельге">От чертежа к модели</b><span data-kk="ЖИ мектепті құжат бойынша құрады">ИИ строит школу по документам</span></button>
-<button type="button" id="pa" data-v="a" aria-pressed="false"><img src="a.jpg" alt="Белый макет здания на деревянной подставке" width="960" height="540"><b data-kk="Жанды макет">Живой макет</b><span data-kk="Модель сызбадан өсіп шығады">Модель вырастает из чертежа</span></button>
-<button type="button" id="pb" data-v="b" aria-pressed="false"><img src="b.jpg" alt="Здание зимней ночью в тепловизоре" width="960" height="540"><b data-kk="Қысқы түндегі жылу">Тепло зимней ночью</b><span data-kk="Ақшаның қайда кететіні көрінеді">Видно, как уходят деньги</span></button>
-<button type="button" id="pc" data-v="c" aria-pressed="false"><img src="c.jpg" alt="Чертёжная доска с нарисованным зданием" width="960" height="540"><b data-kk="Ғимаратты сызыңыз">Нарисуйте здание</b><span data-kk="Өз ғимаратыңыз, есебі бірден">Своё здание, расчёт сразу</span></button>
+<header id="hero">
+<video id="bg" muted loop playsinline preload="auto" poster="hero.jpg" src="hero.mp4" aria-hidden="true" tabindex="-1"></video>
+<div class="top"><span class="who">EST Group <i></i> Neomind Impact Technologies</span><span class="demo" data-kk="Көрсетілім моделі">Демонстрационная модель</span><span class="seg" role="group" aria-label="Язык"><button type="button" id="lkk" data-l="kk" aria-pressed="false" lang="kk">Қазақша</button><button type="button" id="lru" data-l="ru" aria-pressed="true">Русский</button></span></div>
+<div class="open">
+<div><h1 data-kk="ЖИ ғимараттың ақшаны қай жерде жоғалтатынын көреді">ИИ видит, где здание теряет деньги</h1>
+<p data-kk="Сызба бойынша модель құрады, бір жылдық шығынды есептейді және нені жақсарту керегін көрсетеді.">Строит модель по чертежам, считает расходы за год и показывает, что исправить.</p>
+<div class="ctl"><a class="btn" href="#stage" data-kk="Бағдарламаны ашу">Открыть программу</a><a class="btn line" href="#film" data-kk="Бейнеролик">Смотреть ролик</a></div></div>
+<a class="gain" href="#save"><span><b>30&nbsp;%</b><span data-kk="энергия шығынын үнемдеу, ҚБТУ институтының есебі">экономия на энергии, расчёт для института КБТУ</span></span><span><b data-kk="30&nbsp;%-ға дейін">до 30&nbsp;%</b><span data-kk="сертификаттау мен энергия тиімділігін есептеудегі үнем">экономия на сертификации и расчётах энергоэффективности</span></span></a>
 </div>
-</div></header>
+</header>
 <section id="stage">
 <iframe id="live" title="Демонстрация" src="d.html#ru" allow="fullscreen" allowfullscreen></iframe>
-<div id="bar"><span id="hint"></span><span class="ctl"><span class="seg" role="group" aria-label="Язык"><button type="button" id="lkk" data-l="kk" aria-pressed="false" lang="kk">Қазақша</button><button type="button" id="lru" data-l="ru" aria-pressed="true">Русский</button></span><button class="btn" id="full" type="button" data-kk="Толық экран">На весь экран</button><a class="btn" href="#film" style="text-decoration:none;display:inline-flex;align-items:center" data-kk="Бейнеролик">К ролику</a></span></div>
+<div id="bar"><span class="tabs" id="pick" role="group" aria-label="Демонстрации"><button type="button" data-v="d" aria-pressed="true" data-kk="Сызбадан модельге">От чертежа к модели</button><button type="button" data-v="a" aria-pressed="false" data-kk="Жанды макет">Живой макет</button><button type="button" data-v="b" aria-pressed="false" data-kk="Қысқы түндегі жылу">Тепло зимней ночью</button><button type="button" data-v="c" aria-pressed="false" data-kk="Ғимаратты сызыңыз">Нарисуйте здание</button></span><span id="hint"></span><button class="btn" id="full" type="button" data-kk="Толық экран">На весь экран</button></div>
 </section>
+<section id="save"><div class="in">
+<h2 data-kk="Екі есе үнем: ғимаратта және сертификаттауда">Экономия дважды: на здании и на сертификации</h2>
+<div class="two">
+<div class="eco"><h3 data-kk="Пайдалану мен құрылыс кезінде">При эксплуатации и строительстве</h3><b class="big">30&nbsp;%</b>
+<div class="bars"><p><span data-kk="Қазір">Сейчас</span><b data-kk="110,3 млн ₸">110,3 млн ₸</b><i style="--w:100%"></i></p><p class="after"><span data-kk="Шаралардан кейін">После мер</span><b data-kk="77,0 млн ₸">77,0 млн ₸</b><i style="--w:69.8%"></i></p></div>
+<p data-kk="ҚБТУ институтының бір жылдық энергиясы, EST Group есебі. Құрылыс пен жөндеуде модель қанша жылулағыш пен терезе керегін бірден көрсетеді.">Энергия института КБТУ за год, расчёт EST Group. При строительстве и ремонте модель сразу показывает, сколько нужно утеплителя и окон.</p></div>
+<div class="eco"><h3 data-kk="Сертификаттау мен есептеу кезінде">При сертификации и расчётах</h3><b class="big" data-kk="30&nbsp;%-ға дейін">до 30&nbsp;%</b>
+<div class="bars"><p><span data-kk="Қолмен">Вручную</span><b>100&nbsp;%</b><i style="--w:100%"></i></p><p class="after"><span data-kk="ЖИ көмегімен">С помощью ИИ</span><b data-kk="70&nbsp;%-дан бастап">от 70&nbsp;%</b><i style="--w:70%"></i></p></div>
+<p data-kk="Энергия тиімділігін есептеуге және LEED пен BREEAM құжаттарын дайындауға кететін шығын, әзірлеушілердің бағасы. Модельді сызба бойынша ЖИ құрады, инженер тексереді.">Затраты на расчёт энергоэффективности и подготовку документов для LEED и BREEAM, оценка разработчиков. Модель по чертежам собирает ИИ, инженер проверяет.</p></div>
+</div></div></section>
 <section class="tint" id="film"><div class="in">
-<h2 data-kk="Барлық мүмкіндік 3,5 минутта">Все функции за 3,5 минуты</h2>
+<h2 data-kk="Барлық мүмкіндік бір бейнероликте">Все функции в одном ролике</h2>
 <video controls preload="metadata" playsinline poster="film.jpg" src="film.mp4"><track kind="captions" srclang="ru" label="Русский" src="film.ru.vtt" default><track kind="captions" srclang="kk" label="Қазақша" src="film.kk.vtt"></video>
 <p data-kk="Бейнеролик дыбыссыз. Субтитр қосулы, тілін ойнатқышта ауыстыруға болады.">Ролик без звука. Субтитры включены, язык можно сменить в плеере.</p>
 </div></section>
@@ -92,16 +116,15 @@ video::cue{font:500 58% 'Golos Text',sans-serif;line-height:1.35;color:#fff;back
 <li class="hot"><h3 data-kk="Шешім">Решение</h3><p data-kk="Қай шара көбірек үнемдейтіні және қанша материал керегі көрінеді.">Видно, какие меры экономят больше и сколько нужно материалов.</p></li>
 <li><h3 data-kk="Инженер">Инженер</h3><p data-kk="Нәтижені тексеріп, оған қол қояды.">Проверяет результат и подписывает его.</p></li>
 </ol></div></section>
-<section class="tint"><div class="in two">
-<div><h2 data-kk="Қазір не есептеледі">Что уже считается</h2><ul>
-<li data-kk="«Сызбадан модельге» және «Ғимаратты сызыңыз» көрсетілімдерінде есеп бірден жүреді: Астана мен Алматының климаты, ҚР нормалары, теңгемен тарифтер.">В «От чертежа к модели» и «Нарисуйте здание» расчёт идёт сразу: климат Астаны и Алматы, нормы РК, тарифы в тенге.</li>
-<li data-kk="ҚБТУ институтының сандары EST Group есебінен алынып, рубльден 24.12.2026 күнгі 5,58 ₸ бағамымен қайта есептелген.">Цифры института КБТУ взяты из расчёта EST Group и пересчитаны из рублей по курсу 5,58 ₸ на 24.12.2026.</li></ul></div>
-<div><h2 data-kk="Әзірге не сценарий">Что пока показано как сценарий</h2><ul>
-<li data-kk="Сызбаны ЖИ-дің оқуы сценарий бойынша көрсетілген, мектеп пен оның құжаттары ойдан алынған.">Чтение чертежей идёт по сценарию, школа и её документы придуманы.</li>
-<li data-kk="«Жанды макет» пен «Қысқы түндегі жылу» ішіндегі жылу түстері шартты.">Цвета тепла в «Живом макете» и «Тепле зимней ночью» условные.</li>
-<li data-kk="Бастапқы деректер үлгілік, нәтижені инженер растауы керек.">Исходные данные типовые, результат должен подтвердить инженер.</li></ul></div>
-</div></section>
-<footer class="src">LEED: зарегистрированный знак U.S. Green Building Council, демонстрация с ним не связана. 3D: three.js, лицензия MIT. Шрифты: Golos Text, Oswald, Onest, Sofia Sans, лицензия OFL.</footer>
+<section class="tint" id="team"><div class="in">
+<h2 data-kk="Әзірлеушілер">Разработчики</h2>
+<div class="two">
+<div><h3 class="co">EST Group</h3><p data-kk="Ғимараттарды энергомодельдеу, LEED және BREEAM бойынша сертификаттау.">Энергомоделирование и сертификация зданий по LEED и BREEAM.</p>
+<dl class="nums"><div><dt>10+</dt><dd data-kk="жыл тәжірибе">лет опыта</dd></div><div><dt>80+</dt><dd data-kk="ғимарат пен нысан">зданий и объектов</dd></div><div><dt data-kk="33 млн&nbsp;₸">33 млн&nbsp;₸</dt><dd data-kk="жылына үнем, ҚБТУ есебі">экономии в год, расчёт для КБТУ</dd></div></dl></div>
+<div><h3 class="co">Neomind Impact Technologies</h3><p data-kk="Политехтің спин-оффы. ЖИ бағдарламаларын әзірлеуші әрі операторы.">Спин-офф Политеха. Разработчик и оператор ИИ-софта.</p>
+<p><b>neomind.kz</b><br><span data-kk="Университеттердің ғылыми жобаларын идеядан коммерцияландыруға дейін толық бақылау және жеделдету платформасы.">Платформа для полного контроля и акселерации научных проектов университетов, от идеи до коммерциализации.</span></p></div>
+</div></div></section>
+<footer class="src"><span data-kk="ҚБТУ сандары: EST Group есебі, Ұлттық Банктің 24.12.2026 күнгі бағамы 5,58 ₸.">Цифры КБТУ: расчёт EST Group, курс Нацбанка 5,58 ₸ на 24.12.2026.</span> <span data-kk="LEED: U.S. Green Building Council ұйымының тіркелген белгісі, BREEAM: BRE белгісі.">LEED: зарегистрированный знак U.S. Green Building Council, BREEAM: знак BRE.</span> 3D: three.js, MIT. Golos Text, Oswald, Onest, Sofia Sans: OFL.</footer>
 <script src="snap.js"></script>
 <script>{
 const H={d:['Нажмите на заштрихованную стену и выберите материал. «Дальше» ведёт по шагам.','Штрихталған қабырғаны басып, материалын таңдаңыз. «Келесі» қадам бойынша жүргізеді.'],a:['«Дальше» ведёт по шагам. В конце потяните границу «Было» и «Стало».','«Әрі қарай» қадам бойынша жүргізеді. Соңында шекараны жылжытыңыз.'],b:['Подождите или нажмите «Дальше». В конце потяните границу по зданию.','Күтіңіз немесе «Әрі қарай» басыңыз. Соңында шекараны ғимарат бойымен жылжытыңыз.'],c:['Нарисуйте контур здания мышью или пальцем либо выберите готовый.','Ғимарат контурын тінтуірмен не саусақпен сызыңыз немесе дайынын таңдаңыз.']};
@@ -109,12 +132,13 @@ const $=i=>document.getElementById(i),live=$('live'),hint=$('hint'),btns=[...doc
 tx.forEach(e=>e.dataset.ru=e.textContent);
 let cur='d',lang='ru';live.dataset.v='d';
 const fine=matchMedia('(pointer:fine)').matches,Z=[' Приблизить: Ctrl и колёсико.',' Жақындату: Ctrl және тінтуір дөңгелегі.'];
+const bg=$('bg');if(matchMedia('(prefers-reduced-motion:reduce)').matches)bg.preload='none';else new IntersectionObserver(([e])=>e.isIntersecting?bg.play().catch(()=>{}):bg.pause()).observe(bg);
 const paint=()=>{const k=lang==='kk'?1:0;hint.textContent=H[cur][k]+(fine?Z[k]:'')};
-const subs=[...document.querySelector('video').textTracks];
+const subs=[...document.querySelector('#film video').textTracks];
 const setL=l=>{if(l!==lang&&subs.some(t=>t.mode==='showing'))subs.forEach(t=>t.mode=t.language===l?'showing':'disabled');lang=l;document.documentElement.lang=l;langs.forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));tx.forEach(e=>e.textContent=e.dataset[l]);paint();live.contentWindow?.postMessage({lang:l},'*')};
 langs.forEach(b=>b.addEventListener('click',()=>setL(b.dataset.l)));
 live.addEventListener('load',()=>setL(lang));
-btns.forEach(b=>b.addEventListener('click',()=>{cur=b.dataset.v;btns.forEach(x=>x.setAttribute('aria-pressed',x===b));paint();if(live.dataset.v!==cur){live.dataset.v=cur;live.src=cur+'.html#'+lang}goTo(document.getElementById('stage'))}));
+btns.forEach(b=>b.addEventListener('click',()=>{cur=b.dataset.v;btns.forEach(x=>x.setAttribute('aria-pressed',x===b));paint();if(live.dataset.v!==cur){live.dataset.v=cur;live.src=cur+'.html#'+lang}}));
 $('full').addEventListener('click',()=>live.requestFullscreen?.().catch(()=>{}));
 paint();
 }</script>

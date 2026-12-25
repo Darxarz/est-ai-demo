@@ -8,7 +8,7 @@ import { SCHOOL } from './psd.js';
 const INK = '#1a2930', MID = '#3c4d56', THIN = '#667780', PAPER = '#fcfbf7', F = "'Onest','Golos Text',sans-serif";
 export const mm = v => Math.round(v * 1000).toLocaleString('ru-RU').replace(/\s/g, '\u202f');
 const W = {
-  school: { ru: 'Школа, учебный пример', kk: 'Мектеп, оқу мысалы' }, sheet: { ru: 'Лист', kk: 'Парақ' },
+  school: { ru: 'Школа', kk: 'Мектеп' }, sheet: { ru: 'Лист', kk: 'Парақ' },
   cls: { ru: 'Кабинет', kk: 'Сынып' }, cor: { ru: 'Коридор', kk: 'Дәліз' }, lobby: { ru: 'Вестибюль', kk: 'Вестибюль' },
   south: { ru: 'Фасад со двора', kk: 'Аула жақтағы қасбет' }, north: { ru: 'Фасад с улицы', kk: 'Көше жақтағы қасбет' },
   wallS: { ru: 'Стена', kk: 'Қабырға' }, roofS: { ru: 'Крыша', kk: 'Шатыр' }, inn: { ru: 'внутри', kk: 'іште' }, out: { ru: 'снаружи', kk: 'сыртта' },
