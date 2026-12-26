@@ -71,7 +71,7 @@ html:lang(kk) .gain b{font-size:clamp(25px,2.5vw,42px)}
 @media(min-width:861px){#save{min-height:100svh;display:flex;align-items:center}#save .in{width:100%}#save h2{font-size:clamp(34px,3.6vw,56px);margin-bottom:clamp(28px,6vh,64px)}#save h3{font-size:clamp(22px,1.9vw,30px)}}
 .big{display:block;font:600 clamp(56px,7vw,104px)/1.1 'Oswald',sans-serif;color:var(--hot);margin:4px 0 16px}.eco+.eco .big{color:var(--green)}
 .two{gap:48px 72px}.bars{margin:0 0 20px}.bars p{display:grid;grid-template-columns:1fr auto;max-width:none;margin:0 0 14px}.bars i{grid-column:1/-1;height:18px;width:var(--w);background:light-dark(#b9c6c2,#4a605a);margin-top:6px}.bars .after i{background:var(--hot)}.eco+.eco .after i{background:var(--green)}
-.co{font-size:clamp(24px,2.2vw,32px);margin-bottom:10px}
+.uni{align-items:baseline;gap:8px 72px;margin-bottom:clamp(28px,5vh,52px)}.co{font-size:clamp(24px,2.2vw,32px);margin-bottom:10px}
 .nums{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:16px 40px;margin:24px 0 0}.nums dt{font:600 clamp(36px,3.4vw,54px)/1.1 'Oswald',sans-serif;color:var(--green);white-space:nowrap}.nums dd{margin:4px 0 0;max-width:10.5em;font-size:16px;line-height:1.35}
 @media(max-width:560px){.nums{grid-template-columns:repeat(2,auto)}}
 video::cue{font:500 58% 'Golos Text',sans-serif;line-height:1.35;color:#fff;background:rgba(8,18,15,.9)}
@@ -80,7 +80,7 @@ video::cue{font:500 58% 'Golos Text',sans-serif;line-height:1.35;color:#fff;back
 <body>
 <header id="hero">
 <video id="bg" muted loop playsinline preload="auto" poster="hero.jpg" src="hero.mp4" aria-hidden="true" tabindex="-1"></video>
-<div class="top"><span class="who">EST Group <i></i> Neomind Impact Technologies</span><span class="demo" data-kk="Көрсетілім моделі">Демонстрационная модель</span><span class="seg" role="group" aria-label="Язык"><button type="button" id="lkk" data-l="kk" aria-pressed="false" lang="kk">Қазақша</button><button type="button" id="lru" data-l="ru" aria-pressed="true">Русский</button></span></div>
+<div class="top"><span class="who">Satbayev University <i></i> EST Group <i></i> Neomind Impact Technologies</span><span class="demo" data-kk="Көрсетілім моделі">Демонстрационная модель</span><span class="seg" role="group" aria-label="Язык"><button type="button" id="lkk" data-l="kk" aria-pressed="false" lang="kk">Қазақша</button><button type="button" id="lru" data-l="ru" aria-pressed="true">Русский</button></span></div>
 <div class="open">
 <div><h1 data-kk="ЖИ ғимараттың ақшаны қай жерде жоғалтатынын көреді">ИИ видит, где здание теряет деньги</h1>
 <p data-kk="Сызба бойынша модель құрады, бір жылдық шығынды есептейді және нені жақсарту керегін көрсетеді.">Строит модель по чертежам, считает расходы за год и показывает, что исправить.</p>
@@ -118,10 +118,11 @@ video::cue{font:500 58% 'Golos Text',sans-serif;line-height:1.35;color:#fff;back
 </ol></div></section>
 <section class="tint" id="team"><div class="in">
 <h2 data-kk="Әзірлеушілер">Разработчики</h2>
+<div class="two uni"><h3 class="co">Satbayev University</h3><p data-kk="Қазақ ұлттық техникалық зерттеу университеті, 1934&nbsp;жылы құрылған. Жобаны ұсынады.">Казахский национальный исследовательский технический университет, основан в 1934&nbsp;году. Представляет проект.</p></div>
 <div class="two">
 <div><h3 class="co">EST Group</h3><p data-kk="Ғимараттарды энергомодельдеу, LEED және BREEAM бойынша сертификаттау.">Энергомоделирование и сертификация зданий по LEED и BREEAM.</p>
 <dl class="nums"><div><dt>10+</dt><dd data-kk="жыл тәжірибе">лет опыта</dd></div><div><dt>80+</dt><dd data-kk="ғимарат пен нысан">зданий и объектов</dd></div><div><dt data-kk="33 млн&nbsp;₸">33 млн&nbsp;₸</dt><dd data-kk="жылына үнем, ҚБТУ есебі">экономии в год, расчёт для КБТУ</dd></div></dl></div>
-<div><h3 class="co">Neomind Impact Technologies</h3><p data-kk="Политехтің спин-оффы. ЖИ бағдарламаларын әзірлеуші әрі операторы.">Спин-офф Политеха. Разработчик и оператор ИИ-софта.</p>
+<div><h3 class="co">Neomind Impact Technologies</h3><p data-kk="Satbayev University спин-оффы. ЖИ бағдарламаларын әзірлеуші әрі операторы.">Спин-офф Satbayev University. Разработчик и оператор ИИ-софта.</p>
 <p><b>neomind.kz</b><br><span data-kk="Университеттердің ғылыми жобаларын идеядан коммерцияландыруға дейін толық бақылау және жеделдету платформасы.">Платформа для полного контроля и акселерации научных проектов университетов, от идеи до коммерциализации.</span></p></div>
 </div></div></section>
 <footer class="src"><span data-kk="ҚБТУ сандары: EST Group есебі, Ұлттық Банктің 24.12.2026 күнгі бағамы 5,58 ₸.">Цифры КБТУ: расчёт EST Group, курс Нацбанка 5,58 ₸ на 24.12.2026.</span> <span data-kk="LEED: U.S. Green Building Council ұйымының тіркелген белгісі, BREEAM: BRE белгісі.">LEED: зарегистрированный знак U.S. Green Building Council, BREEAM: знак BRE.</span> 3D: three.js, MIT. Golos Text, Oswald, Onest, Sofia Sans: OFL.</footer>
