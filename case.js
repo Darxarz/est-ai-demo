@@ -13,10 +13,6 @@ export const CASE = {
 };
 export const SAVING = CASE.base.total - CASE.proposed.total;       // ≈ 33,3 млн ₸ в год
 export const SAVING_PCT = SAVING / CASE.base.total * 100;          // 30,2 %
-export const NOTE = {
-  ru: 'Демонстрационная модель. Цифры: расчёт EST Group для института КБТУ, курс Нацбанка 5,58 ₸ на 24.12.2026.',
-  kk: 'Көрсетілім моделі. Сандар: EST Group компаниясының ҚБТУ институтына жасаған есебі, Ұлттық Банктің 24.12.2026 күнгі бағамы 5,58 ₸.',
-};
 // Этапы методики EST Group, как в их презентации по энергомоделированию
 export const METHOD = [
   { ru: 'Строит трёхмерную геометрию',          kk: 'Үшөлшемді геометрияны құрады' },

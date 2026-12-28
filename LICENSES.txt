@@ -1,0 +1,2 @@
+three.js: Copyright 2010-2024 Three.js Authors, MIT License. Full text: vendor/LICENSE
+Fonts Golos Text, Oswald, Onest, Sofia Sans, Sofia Sans Extra Condensed: SIL Open Font License 1.1, https://openfontlicense.org

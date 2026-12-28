@@ -203,13 +203,13 @@ controls.addEventListener('start', () => { drift = false; tweens = tweens.filter
 
 // ===== шаги =====
 let step = -1, auto = true, run = 0;
-function heads() { const i = step === 3 && certOn ? 4 : Math.max(0, step), [a, b] = X.HEAD[i], sub = i === 1 ? { ru: `${G.FLOORS} этажа, окон: ${model.winCount}, элементов для расчёта: ${elements.length}. Размеры взяты из чертежей`, kk: `${G.FLOORS} қабат, терезе: ${model.winCount}, есептеу элементі: ${elements.length}. Өлшемдері сызбалардан алынды` } : b; $('#h1').textContent = t(a); $('#sub').textContent = t(sub); }
+function heads() { const i = step === 3 && certOn ? 4 : Math.max(0, step), [a, b] = X.HEAD[i], sub = i === 1 ? { ru: `${G.FLOORS} этажа, окон: ${model.winCount}`, kk: `${G.FLOORS} қабат, терезе: ${model.winCount}` } : b; $('#h1').textContent = t(a); $('#sub').textContent = sub ? t(sub) : ''; $('#sub').hidden = !sub; }
 function chrome() {
   heads(); segm(); $('#lang').innerHTML = LANGS.map(([k, n]) => `<button data-l="${k}" lang="${k}" aria-pressed="${lang === k}">${n}</button>`).join(''); $('#steps').innerHTML = X.STEPS.map((s, i) => `<button data-s="${i}" ${i === step ? 'aria-current="step"' : ''}>${t(s)}</button>`).join('');
-  $('#note').textContent = t(U.note); $('#back').textContent = t(U.back); $('#next').textContent = t(step === 3 ? U.toCertS : U.next); $('#next').hidden = step === 3 && certOn; $('#restart').textContent = t(U.restart); $('#back').disabled = step <= 0; $('#cutl').textContent = t(U.cutHint); $('#cut').setAttribute('aria-label', t(U.cutHint));
+  $('#back').textContent = t(U.back); $('#next').textContent = t(step === 3 ? U.toCertS : U.next); $('#next').hidden = step === 3 && certOn; $('#restart').textContent = t(U.restart); $('#back').disabled = step <= 0; $('#cutl').textContent = t(U.cutHint); $('#cut').setAttribute('aria-label', t(U.cutHint));
   $('#heatkey').innerHTML = `<button role="switch" aria-checked="${heat}">${t(U.heatOn)}<span class="tg" style="margin:0"></span></button><span class="rm">${t(U.little)}<i></i>${t(U.much)}</span>`; canvas.setAttribute('aria-label', t(X.HEAD[Math.max(0, step)][0]));
 }
-const tag = o => { const d = $('#demoTag'); d.hidden = !o; document.body.classList.toggle('demo', !!o); if (o) { d.dataset.ru = o.ru; d.dataset.kk = o.kk; d.textContent = t(o); } };
+const tag = on => document.body.classList.toggle('demo', !!on);
 function go(n, { instant = false } = {}) {
   n = Math.max(0, Math.min(3, n)); instant ||= calm; const my = ++run, prev = step; step = n; tweens.forEach(w => { if (w.tag === 'scan' || w.tag === 'rise') w.dead = true; }); tweens = tweens.filter(w => !w.dead); timers = []; tag(null); certOn = false; S.sel = []; S.multi = false; S.pick = null; S.list = false; controls.enabled = true; drift = true;
   const D = s => instant ? 0 : s; $('#modes').hidden = n === 0 || n === 3; $('#heatkey').hidden = n !== 3; $('#panel').classList.toggle('off', n < 2); document.body.dataset.step = n; const m0 = mode; if (mode !== 'whole') { mode = 'whole'; $('#cutbox').hidden = true; } chrome(); measure();
@@ -230,13 +230,13 @@ function go(n, { instant = false } = {}) {
     if (n === 3) { heat = true; tints(); if (auto) after(4, () => auto && demo3(my)); chartAnim(); }
   }
 }
-// показ без человека: предложения ИИ принимаются по очереди, это подписано на экране
+// показ без человека: предложения ИИ принимаются по очереди
 function handoff(my) {
-  tag(U.demo); const gs = ['wall', 'roof', 'window']; let at = .4;
+  tag(true); const gs = ['wall', 'roof', 'window']; let at = .4;
   for (const g of gs) { const l = elements.filter(e => e.src === 'none' && e.type === g); if (!l.length) continue; after(at, () => auto && my === run && select(l.map(e => e.id))); at += 2.2; for (const e of l) { after(at, () => { if (!auto || my !== run) return; setAsm([e], GUESS[e.type], { demo: true }); }); at += g === 'wall' ? .75 : 1; } at += .9; }
   after(at, () => auto && my === run && select([])); after(at + 4.5, () => auto && my === run && go(3));
 }
-function demo3(my) { tag(U.demo3); let at = .3; for (const m of MEASURES) { after(at, () => auto && my === run && !S.on.includes(m.id) && setOn([...S.on, m.id])); at += 1.5; } after(at + 5, () => { if (auto && my === run) { tag(null); setCert(true); chrome(); } }); }
+function demo3(my) { tag(true); let at = .3; for (const m of MEASURES) { after(at, () => auto && my === run && !S.on.includes(m.id) && setOn([...S.on, m.id])); at += 1.5; } after(at + 5, () => { if (auto && my === run) { tag(null); setCert(true); chrome(); } }); }
 const human = e => { if (!auto || e?.target?.closest?.('#lang')) return; auto = false; tag(null); timers = timers.filter(q => q.keep); };
 const next = () => { if (step === 3) { if (certOn) return restart(); setCert(true); chrome(); } else go(step + 1); }, back = () => { if (step === 3 && certOn) { setCert(false); chrome(); } else if (step > 0) go(step - 1); };
 function restart() { heavy = 0; if (renderer.getPixelRatio() < Math.min(1, devicePixelRatio)) { renderer.setPixelRatio(Math.min(1.5, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight, false); } for (const e of elements) { const s = e.unknown ? null : GUESS[e.type]; if (e.asm !== s || e.layers) { e.asm = s; delete e.layers; queue.push(() => model.dress(e)); } e.src = e.unknown ? 'none' : 'psd'; } S.on = []; dressed.clear(); elements.forEach(e => queue.push(() => model.dress(e))); flush(); recalc(); auto = true; go(0); }

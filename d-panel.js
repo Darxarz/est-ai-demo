@@ -18,7 +18,7 @@ export function overview(S) {
   const miss = S.elements.filter(e => e.src === 'none');
   if (S.list) return `<div class="ttl"><h2>${t(U.list)}</h2></div><button class="lnk" data-act="list" data-k="list">${t(U.back)}</button><div class="list">${[...S.elements].sort((a, b) => (a.src !== 'none') - (b.src !== 'none')).map(e => `<button data-act="sel" data-id="${e.id}" data-k="${e.id}" class="${e.src === 'none' ? 'q' : ''}"><span>${t(X.nameOf(e))}</span><span>${e.src === 'none' ? t(X.T_NONE) : pc(e)}</span></button>`).join('')}</div>`;
   const gs = ['wall', 'roof', 'window'].map(k => [k, miss.filter(e => e.type === k)]).filter(g => g[1].length);
-  return `${miss.length ? `<div class="askbox"><div><div class="big">${t(U.miss)}: ${t(X.els(miss.length))}</div><p class="mut" style="margin-top:.35rem;font-weight:400;font-size:1rem">${t(U.missWhy)}</p></div>${gs.map(([k, l]) => `<button class="rowb" data-act="group" data-type="${k}" data-k="g${k}"><i></i>${t(X.groupName(k, l.length))}${ic.go}</button>`).join('')}</div>`
+  return `${miss.length ? `<div class="askbox"><div><div class="big">${t(U.miss)}: ${t(X.els(miss.length))}</div></div>${gs.map(([k, l]) => `<button class="rowb" data-act="group" data-type="${k}" data-k="g${k}"><i></i>${t(X.groupName(k, l.length))}${ic.go}</button>`).join('')}</div>`
     : `<div class="ttl" style="justify-content:flex-start;align-items:center">${ic.ok}<h2>${t(U.allDone)}</h2></div>${open(S) ? `<div class="askbox"><p>${t(X.left(open(S)))}</p></div>` : ''}`}
   <div class="tools"><button class="btn" data-act="multi" data-k="multi" aria-pressed="${S.multi}">${t(S.multi ? U.multiOn : U.multi)}</button><button class="btn" data-act="list" data-k="list">${t(U.list)}</button></div>
   <h3 style="margin-top:.3rem">${t(X.CHECK)}</h3>${known(S)}`;
@@ -36,31 +36,28 @@ export function editor(S) {
   const cards = `<div class="cards ${opts.length < 5 ? 'two' : ''}">${opts.map(k => `<button class="card ${none && k === g ? 'gs' : ''}" data-act="asm" data-asm="${k}" data-k="c${k}" aria-pressed="${cur === k}"><canvas data-card="${k}"></canvas><span>${soft(t((ASSEMBLIES[k] || OPENINGS[k]).name))}</span></button>`).join('')}</div>`;
   if (type === 'window') return head + tools + ask + cards;
   const ls = layersFor(e) || ASSEMBLIES[g].layers, tabs = `<div class="tabs" role="tablist">${[['mat', U.tabMat], ['lay', U.tabLay]].map(([k, l]) => `<button role="tab" data-act="tab" data-tab="${k}" data-k="t${k}" aria-selected="${S.tab === k}">${t(l)}</button>`).join('')}</div>`;
-  const prof = `<div><canvas id="prof"></canvas><p class="fine">${t(U.cold)}</p></div>`;
+  const prof = `<div><canvas id="prof"></canvas></div>`;
   if (S.pick != null) return head + tabs + `<h3>${t(U.pickMat)}</h3><div class="sws">${Object.keys(MATERIALS).map(m => `<button class="sw" data-act="setm" data-m="${m}" data-k="m${m}"><canvas data-sw="${m}"></canvas>${t(MATERIALS[m].name)}</button>`).join('')}</div>`;
   const lay = `<div>${ls.map((l, i) => `<div class="lay"><canvas data-sw="${l.m}"></canvas><button class="nm" data-act="pick" data-i="${i}" data-k="p${i}">${t(MATERIALS[l.m].name)}</button><div class="stp"><button data-act="d" data-i="${i}" data-s="-1" data-k="a${i}" aria-label="${t(U.thin)}">−</button><output>${mm(l.d)} ${t(U.mm)}</output><button data-act="d" data-i="${i}" data-s="1" data-k="b${i}" aria-label="${t(U.thick)}">+</button></div><button class="del" data-act="rm" data-i="${i}" data-k="r${i}" aria-label="${t(U.delLay)}" ${ls.length < 2 ? 'disabled style="opacity:.3"' : ''}>${ic.x}</button></div>`).join('')}</div>${ls.length < 6 ? `<button class="btn" data-act="add" data-k="add">${t(U.addLay)}</button>` : ''}`;
   return head + (S.tab === 'mat' ? tools + ask : '') + tabs + (S.tab === 'mat' ? cards  : prof + lay);
 }
 export function foot(S) {
   const r = S.now, f = S.elements.filter(e => e.src !== 'none').length, c = S.elements.length;
-  return `<div><small>${t(U.filled)}</small><strong>${f} ${t(U.of)} ${c}</strong></div><div class="r"><small>${t(U.heatYear)} ${open(S) ? `<span class="pre">${t(U.prelim)}</span>` : ''}</small><strong>${fmt(r.gcal)} ${t(U.gcal)}, ${mln(r.gcal * CITIES.astana.heat)}</strong></div><div class="bar"><i style="width:${f / c * 100}%"></i></div>`;
+  return `<div><small>${t(U.filled)}</small><strong>${f} ${t(U.of)} ${c}</strong></div><div class="r"><small>${t(U.heatYear)}</small><strong>${fmt(r.gcal)} ${t(U.gcal)}, ${mln(r.gcal * CITIES.astana.heat)}</strong></div><div class="bar"><i style="width:${f / c * 100}%"></i></div>`;
 }
 export function solution(S) {
   const a = S.now, b = S.after, all = S.on.length === MEASURES.length;
-  return `${S.on.length ? `<div class="save"><div><span class="mut">${t(U.save)}</span><b>${mln((Math.round(a.cost / 1e5) - Math.round(b.cost / 1e5)) * 1e5)}</b></div><div class="to"><span class="pre">${t(U.prelim)}</span><strong>${dc(a.cost / 1e6)} → ${mln(b.cost)}</strong></div></div>` : `<div class="save"><div><span class="mut">${t(U.money)}</span><b style="color:var(--ink)">${mln(a.cost)}</b></div><div class="to" style="max-width:11rem">${t(U.turnOn)}</div></div>`}
+  return `${S.on.length ? `<div class="save"><div><span class="mut">${t(U.save)}</span><b>${mln((Math.round(a.cost / 1e5) - Math.round(b.cost / 1e5)) * 1e5)}</b></div><div class="to"><strong>${dc(a.cost / 1e6)} → ${mln(b.cost)}</strong></div></div>` : `<div class="save"><div><span class="mut">${t(U.money)}</span><b style="color:var(--ink)">${mln(a.cost)}</b></div><div class="to" style="max-width:11rem">${t(U.turnOn)}</div></div>`}
   <div class="leg"><h3>${t(U.chart)}</h3><span><i style="background:#D9B9A6"></i>${t(U.today)}</span>${S.on.length ? `<span><i style="background:#00887A"></i>${t(U.after)}</span>` : ''}</div><canvas id="chart"></canvas>
   <div class="meas">${MEASURES.map(m => `<button role="switch" aria-checked="${S.on.includes(m.id)}" data-act="meas" data-id="${m.id}" data-k="${m.id}">${lang === 'kk' ? m.kk : m.name}<span class="tg"></span></button>`).join('')}</div>
   <div class="tools allb"><button class="btn" data-act="all" data-k="all">${t(all ? U.none : U.all)}</button><button class="btn main" data-act="cert" data-k="cert">${t(U.toCertB)}</button></div>`;
 }
 export function solFoot(S) {
   const b = S.after, k = b.takeoff.woolM3, w = b.mat.windows;
-  return `<div style="grid-column:1/-1"><small>${t(U.buy)} <span class="pre">${t(U.prelim)}</span></small>${k || w ? `<div class="buy">${k ? `<span>${t(U.ins)}</span><b>${fmt(k)} м³</b>` : ''}${w ? `<span>${t(U.win)}</span><b>${fmt(w)} м²</b>` : ''}</div>` : `<div class="buy"><span class="mut">${t(U.nothing)}</span></div>`}</div>`;
+  return `<div style="grid-column:1/-1"><small>${t(U.buy)}</small>${k || w ? `<div class="buy">${k ? `<span>${t(U.ins)}</span><b>${fmt(k)} м³</b>` : ''}${w ? `<span>${t(U.win)}</span><b>${fmt(w)} м²</b>` : ''}</div>` : `<div class="buy"><span class="mut">${t(U.nothing)}</span></div>`}</div>`;
 }
-export const cert = S => `<div class="ttl"><div><h2 style="font-size:1.7rem">${t(U.certH)}</h2><p class="mut" style="font-size:1.1rem;margin-top:.2rem">${t(U.certP)}</p></div><button class="btn" data-act="cert" data-k="cert">${t(U.toSol)}</button></div>
-  <div class="cert"><div><p class="fine" style="margin-bottom:.4rem">${t(U.certB)}</p><div class="cr">${X.CREDITS.map(([id, n, l]) => `<span class="${id}">${t(l)}</span><i class="${id}" style="width:${n / 33 * 100}%"></i><b class="${id}">${n}</b>`).join('')}</div><p class="fine" style="margin-top:.5rem">${t(U.certS)}</p>
-  <h3 style="margin-top:1rem">${t(U.certL)}</h3><div class="lv"><div class="ax"></div>${[40, 50, 60, 80].map(v => `<span style="left:${v / 110 * 100}%">${v}</span>`).join('')}<span style="left:100%;transform:translateX(-100%);color:var(--mid)">110</span></div></div>
-  <div><h3>${t(U.have)}</h3><ul class="chk">${X.HAVE.map((h, i) => i === 1 && open(S) ? `<li>${ic.o}${t(X.haveLeft(open(S)))}</li>` : `<li>${ic.ok}${t(h)}</li>`).join('')}</ul><h3 style="margin-top:1rem">${t(U.need)}</h3><ul class="chk">${X.NEED.map(h => `<li>${ic.o}${t(h)}</li>`).join('')}</ul></div></div>
-  <p class="mut" style="margin-top:auto;color:var(--ink)">${t(U.exp)}</p><p class="fine">${t(U.law)}</p>`;
+export const cert = S => `<div class="ttl"><h2 style="font-size:1.7rem">${t(U.certH)}</h2><button class="btn" data-act="cert" data-k="cert">${t(U.toSol)}</button></div>
+  <div class="cert"><div><h3>${t(U.have)}</h3><ul class="chk">${X.HAVE.map((h, i) => i === 1 && open(S) ? `<li>${ic.o}${t(X.haveLeft(open(S)))}</li>` : `<li>${ic.ok}${t(h)}</li>`).join('')}</ul></div><div><h3>${t(U.need)}</h3><ul class="chk">${X.NEED.map(h => `<li>${ic.o}${t(h)}</li>`).join('')}</ul></div></div>`;
 
 // ===== рисунки =====
 function winPic(g, w, h, k) {                                 // окно и число стёкол в разрезе

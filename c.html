@@ -189,20 +189,19 @@ dialog[open]{display:flex;flex-direction:column}
   </div>
   <div class="foot">
     <div class="row" id="presets"></div>
-    <p class="note" data-ru="Демонстрационная модель. Расчёт по месяцам, метод ISO 13790." data-kk="Көрсетілім моделі. Айлар бойынша есеп, ISO 13790 әдісі.">Демонстрационная модель. Расчёт по месяцам, метод ISO 13790.</p>
   </div>
 </main>
 <aside id="panel">
   <section id="intro">
     <h1 data-ru="Нарисуйте своё здание" data-kk="Ғимаратыңызды сызыңыз">Нарисуйте своё здание</h1>
-    <p class="lead" data-ru="Обведите контур пальцем прямо на доске. ИИ построит модель, посчитает год и найдёт, где уходит тепло." data-kk="Контурды тақтада саусағыңызбен сызыңыз. ЖИ модель құрып, бір жылдық есеп жасайды және жылудың қай жерден кететінін табады.">Обведите контур пальцем прямо на доске. ИИ построит модель, посчитает год и найдёт, где уходит тепло.</p>
+    <p class="lead" data-ru="Обведите контур, и ИИ построит модель и посчитает расходы за год." data-kk="Контурын сызыңыз, ЖИ модель құрып, бір жылдық шығынды есептейді.">Обведите контур, и ИИ построит модель и посчитает расходы за год.</p>
     <ul class="steps"></ul>
     <div class="res" id="introRes"></div>
     <div class="acts"><button class="btn main" id="start" data-ru="Начать рисовать" data-kk="Сызуды бастау">Начать рисовать</button></div>
   </section>
   <section id="drawing" hidden>
-    <h1 data-ru="Ведите пальцем по доске" data-kk="Тақтада саусағыңызбен сызыңыз">Ведите пальцем по доске</h1>
-    <p class="lead" data-ru="Линия сама станет ровными стенами. Отпустите палец, и здание встанет. Сторона маленькой клетки 5&nbsp;метров." data-kk="Сызық өздігінен түзу қабырғаларға айналады. Саусағыңызды көтерсеңіз, ғимарат тұрғызылады. Кіші торкөздің ені 5&nbsp;метр.">Линия сама станет ровными стенами. Отпустите палец, и здание встанет. Сторона маленькой клетки 5&nbsp;метров.</p>
+    <h1 data-ru="Обведите контур здания" data-kk="Ғимарат контурын сызыңыз">Обведите контур здания</h1>
+    <p class="lead" data-ru="Линия сама станет ровными стенами." data-kk="Сызық өздігінен түзу қабырғаларға айналады.">Линия сама станет ровными стенами.</p>
     <div class="live">
       <div><span data-ru="Стены" data-kk="Қабырғалар">Стены</span><b id="lvN">0</b></div>
       <div><span data-ru="Длина контура" data-kk="Контур ұзындығы">Длина контура</span><b id="lvP">0 м</b></div>
@@ -216,14 +215,13 @@ dialog[open]{display:flex;flex-direction:column}
       <div class="res" id="res">
         <p class="cap" data-ru="Тепло на отопление за год, тыс. кВт·ч" data-kk="Жылытуға кететін жылу, жылына мың кВт·сағ">Тепло на отопление за год, тыс. кВт·ч</p>
         <div class="nums"><div class="was"><small></small><b></b></div><div class="now"><small data-ru="Станет" data-kk="Кейін">Станет</small><b></b></div><div class="pct"><b></b></div></div>
-        <p class="money"><span></span><em data-ru="примерно" data-kk="шамамен">примерно</em><b></b></p>
+        <p class="money"><span></span><b></b></p>
         <div class="bars" role="img" aria-label="Тепло по месяцам" data-ru-label="Тепло по месяцам" data-kk-label="Айлар бойынша жылу"></div>
       </div>
     </div>
     <div class="do">
       <header><h3 data-ru="Что сделать" data-kk="Не істеу керек">Что сделать</h3><span class="cap" id="effCap" data-ru="экономия, тыс. кВт·ч" data-kk="үнем, мың кВт·сағ">экономия, тыс. кВт·ч</span></header>
       <div class="list" id="list"></div>
-      <p class="cap" id="why" aria-live="polite"></p>
     </div>
     <div class="acts"><button class="btn main" id="auto"></button><button class="btn" id="open" data-ru="Показать расчёт" data-kk="Есепті көрсету">Показать расчёт</button></div>
   </section>

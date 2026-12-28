@@ -5,7 +5,7 @@ import { LineSegments2 } from './vendor/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from './vendor/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from './vendor/lines/LineMaterial.js';
 import { mergeVertices } from './vendor/utils/BufferGeometryUtils.js';
-import { CASE, SAVING, NOTE, METHOD, RATE, mln, blocks, CORE, FLOOR_H } from './case.js';
+import { CASE, SAVING, METHOD, RATE, mln, blocks, CORE, FLOOR_H } from './case.js';
 import { MONTHS, MON, LANGS, lang, t as tr, apply, setLang, onLang } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -655,16 +655,16 @@ const STEPS = [
     lead: { ru: 'По чертежу ИИ собирает объёмную модель здания, этаж за этажом.', kk: 'ЖИ сызба бойынша ғимараттың үшөлшемді моделін қабат-қабат етіп құрастырады.' },
     todo: [[METHOD[0], 0, .38], [{ ru: 'Ставит окна и крыши', kk: 'Терезелер мен шатырларды орнатады' }, .38, .56], [{ ...METHOD[1], kk: 'Жүктемелер мен қабырғалардың қасиеттерін енгізеді' }, .56, 1]] },
   { name: { ru: 'Расчёт года', kk: 'Жылдық есеп' }, dur: 9.6,
-    lead: { ru: 'ИИ проводит здание через двенадцать месяцев и считает, во что обходятся электричество и тепло.', kk: 'ЖИ он екі айды есептеп, электр энергиясы мен жылуға қанша ақша кететінін көрсетеді.' },
+    lead: { ru: 'ИИ считает, во что обходятся электричество и тепло за год.', kk: 'ЖИ он екі айды есептеп, электр энергиясы мен жылуға қанша ақша кететінін көрсетеді.' },
     todo: [[METHOD[2], .02, .16], [{ ...METHOD[3], kk: 'Инженерлік жүйелердің жұмыс режимін белгілейді' }, .1, .24], [METHOD[4], .16, 1]] },
   { name: { ru: 'Решение', kk: 'Шешім' }, dur: 9,
-    lead: { ru: 'ИИ предлагает улучшенный вариант. Инженер EST\u00a0Group проверяет его и\u00a0подписывает.', kk: 'ЖИ жақсартылған нұсқаны ұсынады. EST\u00a0Group инженері оны тексеріп, қол\u00a0қояды.' },
-    todo: [[{ ru: 'Подбирает решения по методике', kk: 'Әдістеме бойынша шешімдер таңдайды' }, 0, .22], [{ ru: 'Считает весь год заново', kk: 'Бүкіл жылды қайта есептейді' }, .22, .58], [{ ru: 'Инженер проверяет и подписывает', kk: 'Инженер тексеріп, қол қояды' }, .58, .72]] },
+    lead: { ru: 'ИИ предлагает улучшенный вариант здания.', kk: 'ЖИ ғимараттың жақсартылған нұсқасын ұсынады.' },
+    todo: [[{ ru: 'Подбирает решения', kk: 'Шешімдерді таңдайды' }, 0, .22], [{ ru: 'Считает весь год заново', kk: 'Бүкіл жылды қайта есептейді' }, .22, .58], [{ ru: 'Инженер проверяет и подписывает', kk: 'Инженер тексеріп, қол қояды' }, .58, .72]] },
 ];
 const TXT = {
   page: { ru: 'Живой макет. Энергорасчёт здания', kk: 'Жанды макет. Ғимараттың энергия тұтыну есебі' },
   title: { ru: 'Энергорасчёт здания с\u00a0помощью ИИ', kk: 'Ғимараттың энергия тұтынуын ЖИ\u00a0есептейді' },
-  lead: { ru: 'Сейчас инженеры строят такую модель и считают её вручную. Посмотрите, как это сделает ИИ.', kk: 'Қазір мұндай модельді инженерлер қолмен құрып, есептейді. Жасанды интеллект (ЖИ) мұны қалай істейтінін көріңіз.' },
+  lead: { ru: 'ИИ строит модель по чертежу, считает расходы за год и находит, где сэкономить.', kk: 'ЖИ сызба бойынша модель құрады, бір жылдық шығынды есептейді және қай жерде үнемдеуге болатынын табады.' },
   step: { ru: 'Шаг: ', kk: 'Қадам: ' },
   begin: { ru: 'Начать', kk: 'Бастау' }, next: { ru: 'Дальше', kk: 'Әрі қарай' }, after: { ru: 'Как стало', kk: 'Кейін' }, before: { ru: 'Как было', kk: 'Бұрын' },
   year: { ru: 'Расходы за весь год', kk: 'Бір жылдық шығын' }, soFar: { ru: 'Расходы с начала года', kk: 'Жыл басынан бергі шығын' },
@@ -743,7 +743,7 @@ STEPS.forEach((s, i) => { const b = document.createElement('button'); b.innerHTM
 $('was').textContent = mln(CASE.base.total); $('now').textContent = mln(CASE.proposed.total);
 for (const [id, name] of LANGS) { const b = document.createElement('button'); b.textContent = name; b.lang = b.value = id; b.onclick = () => setLang(id); $('lang').append(b); }
 function fillPage() {                                                          // всё, что не зависит от шага
-  document.title = tr(TXT.page); $('name').textContent = tr(CASE.name); $('note').textContent = tr(NOTE);
+  document.title = tr(TXT.page); $('name').textContent = tr(CASE.name);
   STEPS.forEach(s => { s.btn.lastElementChild.textContent = tr(s.name); s.btn.setAttribute('aria-label', tr(TXT.step) + tr(s.name)); });
   for (const id of ['back', 'restart']) $(id).title = $(id).getAttribute('aria-label');
   [...$('lang').children].forEach(b => b.setAttribute('aria-pressed', b.value === lang)); drawStamp();

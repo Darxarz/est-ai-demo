@@ -4,7 +4,7 @@ import { OrbitControls } from './vendor/controls/OrbitControls.js';
 import { FullScreenQuad } from './vendor/postprocessing/Pass.js';
 import { SimplexNoise } from './vendor/math/SimplexNoise.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
-import { CASE, SAVING, SAVING_PCT, NOTE, FLOOR_H, blocks, mln } from './case.js';
+import { CASE, SAVING, SAVING_PCT, FLOOR_H, blocks, mln } from './case.js';
 import { t as tr, lang, LANGS, MONTHS, MON, apply, setLang, onLang } from './i18n.js';
 
 const $ = s => document.querySelector(s);
@@ -778,7 +778,7 @@ const digits = (el, s) => { // крупное число: каждая цифр�
 /* ---------- язык: меняются только надписи, сцена и ход шага остаются как есть ---------- */
 $('#lang').append(...LANGS.map(([id, name]) => { const b = document.createElement('button'); b.type = 'button'; b.lang = b.dataset.l = id; b.textContent = name; b.addEventListener('click', () => setLang(id)); return b; }));
 function relabel() {
-  $('#place').textContent = tr(CASE.name); $('#note').textContent = tr(NOTE);
+  $('#place').textContent = tr(CASE.name);
   LABELS.forEach(l => { l.e.firstChild.textContent = tr(l.t); });
   cols.forEach(q => { q.e.lastChild.textContent = MON[lang][q.i]; });
   document.querySelectorAll('#lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === lang));
