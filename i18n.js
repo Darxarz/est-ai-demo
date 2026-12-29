@@ -20,6 +20,12 @@ export function setLang(l) {
 }
 export const onLang = f => { subs.add(f); return () => subs.delete(f); };
 addEventListener('message', e => { if (e.source === parent && e.data && ok(e.data.lang)) setLang(e.data.lang); });
+// Внутри общей страницы программа стоит на паузе, пока её не видно
+if (parent !== window && !window.__rec) {
+  const raf = requestAnimationFrame.bind(window), held = new Set(); let seen = true;
+  window.requestAnimationFrame = f => seen ? raf(f) : (held.add(f), 0);
+  new IntersectionObserver(q => { seen = q[q.length - 1].intersectionRatio > .005; if (seen) { const h = [...held]; held.clear(); h.forEach(f => raf(f)); } }, { threshold: [0, .01] }).observe(document.documentElement);
+}
 // Внутри общей страницы колёсико листает её, а не приближает здание. Приблизить: Ctrl + колёсико, либо просто колёсико на весь экран.
 if (parent !== window) {
   let full = false, own = 0;

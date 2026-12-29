@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/controls/OrbitControls.js';
 import { RoomEnvironment } from './vendor/environments/RoomEnvironment.js';
+import { smooth } from './smooth.js';
 import { t, apply, setLang, onLang, LANGS, lang } from './i18n.js';
 import { SHEETS, SCHOOL, UNIF } from './psd.js';
 import { CITIES, MEASURES } from './engine.js';
@@ -19,11 +20,13 @@ await Promise.all(['400 20px Onest', '600 20px Onest'].flatMap(f => [document.fo
 
 // ===== сцена =====
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const soft = smooth(renderer);
 renderer.setPixelRatio(Math.min(1.5, devicePixelRatio)); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.1; renderer.localClippingEnabled = true;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 const canvas = renderer.domElement; canvas.tabIndex = 0; $('#scene').append(canvas);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 8, 1400); scene.background = new THREE.Color('#d9d2c5');
-const makeEnv = () => { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42; pm.dispose(); }; makeEnv();
+scene.environmentIntensity = .42;
+const makeEnv = async () => { const pm = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(); pm.fromScene(room, .04).dispose(); await soft.idle(); scene.environment = soft.now(() => pm.fromScene(room, .04)).texture; pm.dispose(); }, env = makeEnv();
 scene.add(new THREE.HemisphereLight('#f7f9fd', '#cbbfa8', 1.75));
 { const f = new THREE.DirectionalLight('#dfeaf5', .55); f.position.set(10, 40, 120); scene.add(f); }
 const sun = new THREE.DirectionalLight('#fff6e8', 2.5); sun.position.set(150, 112, 52); sun.target.position.set(36, 0, 21); sun.castShadow = true; sun.shadow.mapSize.set(3072, 3072); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.shadow.radius = 2.5;
@@ -32,15 +35,16 @@ const dirtyShadow = () => { renderer.shadowMap.needsUpdate = true; };
 const desk = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshBasicMaterial({ map: deskTex() })); desk.material.map.repeat.set(14, 28); desk.rotation.x = -Math.PI / 2; desk.position.y = -.5; scene.add(desk);
 
 // листы: план лежит точно под моделью
-const sheets = SHEETS.map((s, i) => {
+const sheets = []; for (const [i, s] of SHEETS.entries()) {
+  await soft.pause(0);
   const S = i ? SMALL : PLAN, w = S.w * S.s, h = S.h * S.s, g = new THREE.Group(), cv = document.createElement('canvas');
   drawSheet(i, cv, i ? 1536 : 3584); const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2).translate(w / 2, 0, h / 2), i ? new THREE.MeshBasicMaterial({ map: tex, color: '#f3f2ef' }) : new THREE.MeshLambertMaterial({ map: tex })); m.receiveShadow = !i;
   const edge = new THREE.Mesh(new THREE.BoxGeometry(w, .3, h).translate(w / 2, -.17, h / 2), new THREE.MeshBasicMaterial({ color: '#d9d3c6' })); edge.castShadow = true; g.add(edge, m);
   // мягкая тень листа на столе
   const sc = document.createElement('canvas'); sc.width = 256; sc.height = 192; const c = sc.getContext('2d'); c.filter = 'blur(9px)'; c.fillStyle = 'rgba(70,44,14,.5)'; c.fillRect(22, 20, 212, 152); const sh = new THREE.Mesh(new THREE.PlaneGeometry(w * 256 / 212, h * 192 / 152).rotateX(-Math.PI / 2).translate(w / 2 - .8, -.4, h / 2 + 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })); g.add(sh);
-  scene.add(g); return { g, S, cv, tex, i, at: (x, y, up = .05) => g.localToWorld(new THREE.Vector3(x * S.s, up, y * S.s)) };
-});
+  scene.add(g); sheets.push({ g, S, cv, tex, i, at: (x, y, up = .05) => g.localToWorld(new THREE.Vector3(x * S.s, up, y * S.s)) });
+}
 function placeSheets(port) {
   sheets[0].g.position.set(-PLAN.ox * PLAN.s, 0, -PLAN.oy * PLAN.s); const x0 = sheets[0].g.position.x, z0 = sheets[0].g.position.z;
   const at = port ? [[x0 - 1, z0 + 81], [x0 + 35, z0 + 81.5], [x0 + 71, z0 + 81]] : [[x0 + 109, z0 - 9], [x0 + 109.5, z0 + 39], [x0 - 65, z0 + 19]], r = port ? [0, 0, 0] : [-.012, .01, .014];
@@ -50,7 +54,7 @@ function placeSheets(port) {
 { const p = new G.Build(), hex = new THREE.CylinderGeometry(.55, .55, 17, 6).rotateZ(Math.PI / 2); p.add(hex, '#0b6a5f').add(new THREE.CylinderGeometry(.02, .55, 2.2, 6).rotateZ(Math.PI / 2), '#e2c190', new THREE.Matrix4().makeTranslation(-9.6, 0, 0)).add(new THREE.CylinderGeometry(.01, .17, .7, 6).rotateZ(Math.PI / 2), '#26343b', new THREE.Matrix4().makeTranslation(-10.45, 0, 0)).add(new THREE.CylinderGeometry(.56, .56, 1.2, 12).rotateZ(Math.PI / 2), '#b9c1c2', new THREE.Matrix4().makeTranslation(9, 0, 0));
   const m = new THREE.Mesh(p.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45 })); m.position.set(-55, .3, 55); m.rotation.y = .5; m.castShadow = true; scene.add(m); }
 
-// ===== модель =====
+await soft.pause(0); // ===== модель =====
 const elements = G.makeElements(), model = buildModel(elements); scene.add(model.root);
 const S = { elements, sel: [], tab: 'mat', pick: null, multi: false, list: false, on: [], now: null, after: null, similar: e => elements.filter(q => q.type === e.type && (e.src === 'none' || e.src === 'guess' ? q.src === e.src : q.src !== 'none' && q.src !== 'guess' && q.asm === e.asm && P.customSame(q.layers || [{ m: 0, d: 0 }], e.layers || [{ m: 0, d: 0 }]))) };
 const recalc = () => { const a = { ...SCHOOL, elements, city: 'astana' }; S.now = calcModel(a); S.after = calcModel({ ...a, on: S.on }); }; recalc();
@@ -58,7 +62,7 @@ const recalc = () => { const a = { ...SCHOOL, elements, city: 'astana' }; S.now 
 { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), k = 512 / 100; g.filter = 'blur(10px)'; g.fillStyle = 'rgba(60,45,25,.62)'; g.beginPath(); SCHOOL.poly.forEach((p, i) => g.lineTo((p[0] + 14) * k, (p[1] + 29) * k)); g.fill(); g.filter = 'blur(1px)'; g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); G.inset(.3).forEach(p => g.lineTo((p[0] + 14) * k, (p[1] + 29) * k)); g.fill();
   const m = new THREE.Mesh(new THREE.PlaneGeometry(100, 100).rotateX(-Math.PI / 2).translate(36, 0, 21), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0 })); m.position.y = .06; scene.add(m); var contact = m; }
 
-// ===== линии находок =====
+await soft.pause(0); // ===== линии находок =====
 const GR = '#00887A', AM = '#D98B0B', res = new THREE.Vector2(); const mats = [];
 const LM = (c, w, o) => { const m = lineMat(c, w, o); mats.push(m); return m; };
 const cut = (x0, y0, x1, y1, st = 12) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / st)), o = []; for (let i = 0; i < n; i++) o.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, x0 + (x1 - x0) * (i + 1) / n, y0 + (y1 - y0) * (i + 1) / n]); return o; };
@@ -90,7 +94,7 @@ const outlineObj = (list, ms) => { const g = new THREE.Group(); if (list.length)
 const drop = g => { if (g) { g.children.forEach(c => c.geometry.dispose()); g.removeFromParent(); } };
 const outlines = () => { drop(selLine); drop(askLine); selLine = outlineObj(step === 2 ? S.sel : [], [selM, selB]); askLine = outlineObj(step === 2 ? elements.filter(e => e.type === 'window' && e.src === 'none' && !S.sel.includes(e)) : [], [askM]); };
 
-// ===== подписи =====
+await soft.pause(0); // ===== подписи =====
 const labs = [];
 function label(o, pos, ask, dn, end, al = 'c') { const d = document.createElement('div'); d.className = 'lab ' + al + (ask ? ' ask' : '') + (dn ? ' dn' : ''); d.innerHTML = '<b></b>'; $('#labels').append(d); const l = { d, b: d.firstChild, pos, end, o, al, on: false }; l.b.textContent = t(o); labs.push(l); return l; }
 for (const q of SCAN) q.label = label(q.lab, () => sheets[q.s].at(...q.pos), q.ask, q.dn, () => sheets[q.s].at(q.pos[0], q.pos[1] + (q.dn ? q.m : -q.m)), q.al);
@@ -98,7 +102,7 @@ const alignLabs = () => { for (const q of SCAN) { const l = q.label, a = port &&
 const partL = [label(X.PART_L.roof, () => new THREE.Vector3(24, TOP + 2.8, 7.2)), label(X.PART_L.door, () => new THREE.Vector3(36, 3.9, 17)), label(X.PART_L.wall, () => new THREE.Vector3(15, TOP + .9, 42)), label(X.PART_L.east, () => new THREE.Vector3(72, 8.6, 30), true)];
 const show = (l, v) => { l.on = v; l.d.classList.toggle('on', v); };
 
-// ===== время, камера =====
+await soft.pause(0); // ===== время, камера =====
 const E = { io: k => k < .5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2, out: k => 1 - (1 - k) ** 3, lin: k => k };
 let tweens = [], timers = [];
 const tween = (dur, fn, { delay = 0, ease = E.io, tag } = {}) => new Promise(r => { if (tag) tweens = tweens.filter(w => w.tag !== tag); if (calm || dur <= 0) { fn(1); r(); } else tweens.push({ a: -delay, dur, fn, ease, r, tag }); });
@@ -135,7 +139,7 @@ function measure() {
 }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); mats.forEach(m => m.resolution.set(w, h)); const was = port; measure(); alignLabs(); placeSheets(port); tweens = tweens.filter(q => q.tag !== 'cam' || (q.fn(1), q.r(), false)); place(goal(camNow)); st.off = offs(); lim(goal(camNow).d); dirtyShadow(); }
 
-// ===== состояние здания =====
+await soft.pause(0); // ===== состояние здания =====
 let mode = 'whole';
 function setRise(k) { st.rise = k; const y = k * (TOP + 4.5); model.root.visible = k > 0; rise.visible = k > 0 && k < 1; rise.position.y = Math.min(y, TOP); rise.children.forEach(c => c.material.opacity = Math.min(1, (1 - k) * 5)); rise.children[1].visible = y < TOP; contact.material.opacity = Math.min(1, k * 3); setCut(k >= 1 ? 999 : y, st.cz); dirtyShadow(); }
 function setCutZ(v) { st.cz = v <= 0 ? 999 : 42.4 - v / 100 * 38.6; setCut(st.rise >= 1 ? 999 : st.rise * (TOP + 4.5), st.cz); const r = $('#cut'); r.value = v; r.style.setProperty('--v', v + '%'); dirtyShadow(); }
@@ -163,7 +167,7 @@ function dressMeasures(inst) {
 }
 const flush = () => { queue.forEach(f => f()); queue = []; model.finish(); dirtyShadow(); };
 
-// ===== панель =====
+await soft.pause(0); // ===== панель =====
 const body = $('#body'), footEl = $('#foot'); let certOn = false;
 function render(k = 1) {
   const f = document.activeElement?.dataset?.k, top = body.scrollTop, same = body.dataset.v === view(); if (step !== 2 && step !== 3) return;
@@ -192,7 +196,7 @@ const ACT = {
 function setCert(v, inst) { certOn = v; $('#heatkey').hidden = v; render(); heads(); measure(); fly('sol', inst ? 0 : 1); if (!v) setTimeout(render, 580); }
 body.addEventListener('click', ev => { const b = ev.target.closest('[data-act]'); if (b && ACT[b.dataset.act]) ACT[b.dataset.act](b.dataset); });
 
-// ===== выбор на модели: нажатие, не перетаскивание =====
+await soft.pause(0); // ===== выбор на модели: нажатие, не перетаскивание =====
 const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(); let down = null, paint = null;
 function hit(x, y) { for (const [a, b] of [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]]) { v2.set((x + a) / innerWidth * 2 - 1, 1 - (y + b) / innerHeight * 2); ray.setFromCamera(v2, camera); const h = ray.intersectObjects(model.picks, false).find(q => q.point.z <= st.cz + .1); if (h) return h; } return null; }
 canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, moved: false }; if (step === 2 && S.multi) { paint = new Set(S.sel); const h = hit(e.clientX, e.clientY); if (h) paint.add(h.object.userData.e); canvas.setPointerCapture(e.pointerId); } });
@@ -201,7 +205,7 @@ const up = e => { if (!down) return; const d = down; down = null; if (paint) { c
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 controls.addEventListener('start', () => { drift = false; tweens = tweens.filter(w => w.tag !== 'cam'); if (busy) { busy = false; lim(goal(camNow).d); } });
 
-// ===== шаги =====
+await soft.pause(0); // ===== шаги =====
 let step = -1, auto = true, run = 0;
 function heads() { const i = step === 3 && certOn ? 4 : Math.max(0, step), [a, b] = X.HEAD[i], sub = i === 1 ? { ru: `${G.FLOORS} этажа, окон: ${model.winCount}`, kk: `${G.FLOORS} қабат, терезе: ${model.winCount}` } : b; $('#h1').textContent = t(a); $('#sub').textContent = sub ? t(sub) : ''; $('#sub').hidden = !sub; }
 function chrome() {
@@ -248,10 +252,10 @@ $('#next').onclick = next; $('#back').onclick = back; $('#restart').onclick = re
 $('#segm').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); }; $('#cut').oninput = e => { tweens = tweens.filter(w => w.tag !== 'cut'); setCutZ(+e.target.value); }; $('#heatkey').onclick = e => { if (e.target.closest('button')) { heat = !heat; tints(); chrome(); $('#heatkey button').focus({ preventScroll: true }); } };
 onLang(() => { chrome(); render(); labs.forEach(l => l.b.textContent = t(l.o)); measure(); st.off = offs(); sheets.forEach((s, i) => setTimeout(() => { drawSheet(s.i, s.cv, s.i ? 1536 : 3584); s.tex.needsUpdate = true; }, 30 + i * 90)); });
 
-// ===== цикл =====
+await soft.pause(0); // ===== цикл =====
 // видеокарта сбросилась: восстановить картинку, а если не вышло, перезагрузить страницу
 let lost = 0; canvas.addEventListener('webglcontextlost', () => { lost = setTimeout(() => { try { sessionStorage.setItem('d-step', step + (auto ? 'a' : '')); } catch {} location.reload(); }, 1500); });
-canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lost); makeEnv(); scene.traverse(o => { for (const m of [].concat(o.material || [])) { if (m.map) m.map.needsUpdate = true; m.needsUpdate = true; } }); dirtyShadow(); });
+canvas.addEventListener('webglcontextrestored', async () => { clearTimeout(lost); await makeEnv(); scene.traverse(o => { for (const m of [].concat(o.material || [])) { if (m.map) m.map.needsUpdate = true; m.needsUpdate = true; } }); dirtyShadow(); });
 const pv = new THREE.Vector3(); let last = 0, shadowT = 0, frames = 0, slow = 0, heavy = 0;
 function frame(now) {
   if (document.hidden) { last = 0; return; } requestAnimationFrame(frame); const dt = Math.min(.05, last ? (now - last) / 1000 : 0); last = now;
@@ -271,7 +275,10 @@ addEventListener('resize', () => { resize(); render(); });
 let from = null; try { from = sessionStorage.getItem('d-step'); sessionStorage.removeItem('d-step'); } catch {}
 apply(); chrome(); resize();
 // прогрев: шейдеры и буферы модели готовятся, пока на экране лежат чертежи, иначе первый шаг начинается с рывка
-{ const all = scene.children.map(c => [c, c.visible]), draw = () => { camera.lookAt(controls.target); camera.setViewOffset(innerWidth, innerHeight, st.off[0], st.off[1], innerWidth, innerHeight); camera.updateMatrixWorld(); renderer.render(scene, camera); };
-  setRise(0); SCAN.forEach(q => { q.line.visible = false; }); draw(); all.forEach(([c]) => { c.visible = true; }); await renderer.compileAsync(scene, camera).catch(() => {}); dirtyShadow(); draw(); all.forEach(([c, v]) => { c.visible = v; }); setRise(0); SCAN.forEach(q => { q.line.visible = true; }); draw(); }
+{ const draw = () => { camera.lookAt(controls.target); camera.setViewOffset(innerWidth, innerHeight, st.off[0], st.off[1], innerWidth, innerHeight); camera.updateMatrixWorld(); renderer.render(scene, camera); };
+  canvas.style.opacity = 0; setRise(0); await env;
+  for (const q of sheets) { renderer.initTexture(q.tex); await soft.idle(); }   // большие листы отдаём видеокарте по одному
+  await soft.ready(() => { dirtyShadow(); draw(); }, scene);
+  setRise(0); dirtyShadow(); draw(); canvas.style.opacity = 1; }
 if (from) { auto = from.endsWith('a'); go(parseInt(from), { instant: true }); } else go(0); requestAnimationFrame(frame);
 window.demo = { go: (n, o) => { auto = false; go(n, o); }, get step() { return step; }, select: id => { if (step !== 2) go(2, { instant: true }); select(id); }, assign: (id, asm) => setAsm([].concat(id).map(i => model.byId.get(i)), asm), setMode, setCutZ, setOn, setCert: v => { setCert(v, true); chrome(); }, state: S, renderer, scene, camera, get auto() { return auto; }, play: n => { auto = true; go(n); } };

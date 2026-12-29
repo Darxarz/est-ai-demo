@@ -6,6 +6,7 @@ import { LineSegmentsGeometry } from './vendor/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from './vendor/lines/LineMaterial.js';
 import { mergeVertices } from './vendor/utils/BufferGeometryUtils.js';
 import { CASE, SAVING, METHOD, mln, fmt, blocks, OFFICE, HALL, FLOOR_H } from './case.js';
+import { smooth } from './smooth.js';
 import { MONTHS, MON, LANGS, lang, t as tr, apply, setLang, onLang } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -32,6 +33,7 @@ const COL = { step: 15, w: 11.4, d: 5.6, z: TRAY.z0 + 7.5, k: 29 / 1600 };    //
 /* ------------------------------------------------------------------ сцена */
 const canvas = $('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const soft = smooth(renderer);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.BasicShadowMap;                      // мягкость считается своим фильтром ниже
 renderer.shadowMap.autoUpdate = false;
@@ -49,7 +51,7 @@ scene.add(key, key.target);
 const sky = new THREE.HemisphereLight(new THREE.Color(.93, .965, 1), new THREE.Color(.92, .87, .8), Math.PI * .5);
 scene.add(sky);
 
-/* ---------------------------------------------- мягкие тени: чем дальше от предмета, тем шире край */
+/* ---------------------------------------------- мягкие тени: чем дальше от предмета, тем шире край */ await soft.pause(0);
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('float getShadow(', 'float getShadowPlain(') + /* glsl */`
 #ifdef USE_SHADOWMAP
 vec2 vogel(int i, float n, float phi){ float r = sqrt((float(i)+.5)/n), a = float(i)*2.39996+phi; return r*vec2(cos(a),sin(a)); }
@@ -71,7 +73,7 @@ float getShadow(sampler2D map, vec2 size, float intensity, float bias, float rad
 }
 #endif`;
 
-/* ------------------------------------------------------------------ здание: стены и проёмы */
+/* ------------------------------------------------------------------ здание: стены и проёмы */ await soft.pause(0);
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k];
 const mix2 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -94,7 +96,7 @@ function hallWalls(k) {                                                 // бо�
   return out;
 }
 
-/* ------------------------------------------------------------------ сборка геометрии */
+/* ------------------------------------------------------------------ сборка геометрии */ await soft.pause(0);
 class Build {
   constructor() { this.p = []; this.n = []; this.c = []; this.h = []; }
   tri(a, b, c, n, tone, heat) {
@@ -146,7 +148,7 @@ class Build {
   }
 }
 
-/* ------------------------------------------------------------------ планировка: кабинеты по бокам, вестибюль с атриумом, цех с сеткой колонн */
+/* ------------------------------------------------------------------ планировка: кабинеты по бокам, вестибюль с атриумом, цех с сеткой колонн */ await soft.pause(0);
 const SIDES = [[O.x0 + TH, O.x0 + 9, 1], [O.x1 - TH, O.x1 - 9, -1]];       // наружная стена, стена коридора, куда открыт коридор
 const ROOMZ = [O.z0, 11, 17.6, 24.2, 30.8, 37.4, O.z1 - TH], CORE = { x0: -13, x1: 1, z0: 8, z1: 19, cut: [-8.4, -3.4] }, ATRIUM = { x0: -11, x1: -1, z0: 23, z1: 34 };
 const ROOMS = SIDES.flatMap(([a, b]) => ROOMZ.slice(1).map((z, i) => [Math.min(a, b), ROOMZ[i], Math.max(a, b), z])).concat([[CORE.x0, CORE.z0, CORE.cut[0], CORE.z1], [CORE.cut[0], CORE.z0, CORE.cut[1], CORE.z1], [CORE.cut[1], CORE.z0, CORE.x1, CORE.z1]]);
@@ -163,7 +165,7 @@ const GRID = { x: [-9, 9], z: [1, 2, 3, 4, 5].map(i => HA.z1 - BAYL * i) };
 // станки, сборочные столы и стеллажи: x0, z0, x1, z1, высота
 const MACHINES = [[-3.4, -11, 3.4, -8.6, 1.5], [-3.4, -20, 3.4, -17.6, 1.5], [-3.4, -29, 3.4, -26.6, 1.5], [-3.4, -38, 3.4, -35.6, 1.5], [-22.6, -45, -20.8, -26, 4.4], [-18, -45, -16.2, -26, 4.4], [-21, -12, -15, -9, 2.4], [-21, -20, -15, -17, 2.4], [14, -45, 21, -42, 2.6], [14, -36, 21, -33, 2.6], [14, -27, 21, -24, 2.6]];
 
-/* ------------------------------------------------------------------ карта высот для мягкого затенения в углах */
+/* ------------------------------------------------------------------ карта высот для мягкого затенения в углах */ await soft.pause(0);
 const HM = 256, HR = 125;
 const outline = [[HA, HA.height], [O, O.height + .3]].map(([r, h]) => ({ h: h * S, poly: [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]].map(toWorld) }));
 const inside = (pt, poly) => { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]) r = !r; } return r; };
@@ -187,7 +189,7 @@ const hmTex = new THREE.DataTexture(new Uint16Array(HM * HM * 4), HM, HM, THREE.
 for (let i = 0; i < HM * HM; i++) { hmTex.image.data[i * 4] = THREE.DataUtils.toHalfFloat(near[i]); hmTex.image.data[i * 4 + 1] = THREE.DataUtils.toHalfFloat(farther[i]); }
 hmTex.minFilter = hmTex.magFilter = THREE.LinearFilter; hmTex.needsUpdate = true;
 
-/* ------------------------------------------------------------------ материал макета */
+/* ------------------------------------------------------------------ материал макета */ await soft.pause(0);
 const lin = c => new THREE.Color(c);
 const U = {
   uShadowN: { value: new THREE.Matrix3() }, uNear: { value: null }, uHM: { value: hmTex }, uBuilt: { value: 1 },
@@ -272,7 +274,7 @@ function patchFragment(s, kind) {
 const plain = (g, v = 0) => { g.setAttribute('aHeat', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(v), 1)); return g; };
 const mesh = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; return o; };
 
-/* ------------------------------------------------------------------ здание: части, которые собираются по очереди */
+/* ------------------------------------------------------------------ здание: части, которые собираются по очереди */ await soft.pause(0);
 const building = new THREE.Group(); building.rotation.y = TURN; building.position.set(SHIFT[0], 0, SHIFT[1]);
 scene.add(building);
 const matBuild = model(3, { vertexColors: true }), GLASS = lin('#93a1a2').toArray();
@@ -373,7 +375,7 @@ for (let f = 0; f < O.floors; f++) {                                      // о�
   im.customDepthMaterial = depth; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; building.add(im);
 }
 
-/* ------------------------------------------------------------------ подмакетник, бумага, стол */
+/* ------------------------------------------------------------------ подмакетник, бумага, стол */ await soft.pause(0);
 const tex = (w, h, draw, srgb = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw(x, w, h); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const birch = tex(2048, 1024, (x, w, h) => {
   x.fillStyle = '#e6d8bf'; x.fillRect(0, 0, w, h);
@@ -398,7 +400,7 @@ const paperTex = tex(2048, 1656, (x, w, h) => {
 });
 const paper = mesh(plain(new THREE.BoxGeometry(PAPER.x * 2, .35, PAPER.z * 2)), model(3, { color: '#fff', map: paperTex })); paper.castShadow = false; paper.position.y = -.175; scene.add(paper);
 
-/* ------------------------------------------------------------------ деревья, люди, машины */
+/* ------------------------------------------------------------------ деревья, люди, машины */ await soft.pause(0);
 const extras = new THREE.Group(); scene.add(extras);
 const drive = { r: 9.4 }; [drive.x, drive.z] = toWorld([DOOR, O.z1 + 14.4]);   // круг перед входом
 const YARD = { x0: HA.x1 + 1.5, x1: 43, z0: -16, z1: 6, road: 36 }, PARK = { x: 48.4, z0: 8.5, step: 2.9, n: 6 };   // двор у ворот, дорога к нему и стоянка вдоль неё, в осях здания
@@ -449,7 +451,7 @@ function setExtras(e) {                                                   // 0 �
   for (const o of [crowns, trunks, bodies, heads, carLow, carTop]) o.instanceMatrix.needsUpdate = true;
 }
 
-/* ------------------------------------------------------------------ чертёж: линии рисуются сами */
+/* ------------------------------------------------------------------ чертёж: линии рисуются сами */ await soft.pause(0);
 const wash = [], ink = [];                                                            // [ax,az,bx,bz,t0,t1,w]
 const line = (a, b, t0, t1, w) => ink.push([a[0], a[1], b[0], b[1], t0, t1, w]);
 const poly = (pts, t0, dur, w) => { const L = pts.slice(1).reduce((s, p, i) => s + dist(p, pts[i]), 0); let s = 0; for (let i = 1; i < pts.length; i++) { const d = dist(pts[i], pts[i - 1]); line(pts[i - 1], pts[i], t0 + s / L * dur, t0 + (s + d) / L * dur, w); s += d; } };
@@ -544,7 +546,7 @@ function penAt(t) {
   pen.visible = up < .999; pen.position.set(p[0] + up * 60, up * 70, p[1] - up * 30);
 }
 
-/* ------------------------------------------------------------------ график: двенадцать столбиков на выдвижной полке */
+/* ------------------------------------------------------------------ график: двенадцать столбиков на выдвижной полке */ await soft.pause(0);
 const sum = CASE.base.el.map((v, i) => [v + CASE.base.heat[i], CASE.proposed.el[i] + CASE.proposed.heat[i]]);
 const chart = new THREE.Group(); scene.add(chart);
 const unit = plain(new THREE.BoxGeometry(COL.w, 1, COL.d).translate(0, .5, 0));
@@ -573,7 +575,7 @@ function drawRail(now) {                                                   // п
   railTex.needsUpdate = true;
 }
 
-/* ------------------------------------------------------------------ камера */
+/* ------------------------------------------------------------------ камера */ await soft.pause(0);
 // Пальцем вращают вспомогательную камеру; настоящая повторяет её и сама держит макет в свободной части экрана.
 const rig = new THREE.PerspectiveCamera(26, 1, 1, 5000), controls = new OrbitControls(rig, canvas);
 Object.assign(controls, { enablePan: false, enableDamping: true, dampingFactor: .07, minPolarAngle: .2, maxPolarAngle: 1.36, rotateSpeed: .55, zoomSpeed: .6 });
@@ -634,7 +636,7 @@ function moveCamera(dt) {
 function applyOffset() { scene.fog.near = Math.max(700, cam.d + 160); scene.fog.far = scene.fog.near + 800;      // на узком экране камера дальше, макет не должен уходить в дымку
   camera.setViewOffset(W, H, -cam.ox, -cam.oy, W, H); }
 
-/* ------------------------------------------------------------------ свет */
+/* ------------------------------------------------------------------ свет */ await soft.pause(0);
 const HOME = { az: -52 * rad, el: 41 * rad }, inv = new THREE.Matrix4();
 let frameNo = 0;
 function setSun(az, el) {
@@ -660,7 +662,7 @@ function mapShadows() {
   renderer.setRenderTarget(null);
 }
 
-/* ------------------------------------------------------------------ шаги */
+/* ------------------------------------------------------------------ шаги */ await soft.pause(0);
 const STEPS = [
   { name: { ru: 'Чертёж', kk: 'Сызба' }, dur: 8,
     lead: { ru: 'ИИ читает план этажа и находит на нём стены, комнаты и коридоры.', kk: 'ЖИ қабат жоспарын оқып, ондағы қабырғаларды, бөлмелерді және дәліздерді табады.' },
@@ -749,7 +751,7 @@ function runColumns(dt, instant) {                                             /
   drawRail(instant); return moving;
 }
 
-/* ------------------------------------------------------------------ интерфейс */
+/* ------------------------------------------------------------------ интерфейс */ await soft.pause(0);
 const ui = { items: [] };
 STEPS.forEach((s, i) => { const b = document.createElement('button'); b.innerHTML = '<i></i><span></span>'; b.onclick = () => jump(i); $('steps').append(b); s.btn = b; });
 $('was').textContent = mln(CASE.base.total); $('now').textContent = mln(CASE.proposed.total);
@@ -788,11 +790,12 @@ function drawUi() {
   const res = step === 3 && time > 6.4; $('result').classList.toggle('off', !res); $('work').classList.toggle('off', res);
   if (res) setText($('big'), mln(SAVING * out3(span(time, 6.4, 1.1))));
   $('wipe').classList.toggle('off', !(step === 3 && time > 1.2));
+  if (step !== 3) return;   // ширину подписей меряем только там, где граница видна
   const x = wipeX(); $('wipe').style.transform = `translateX(${x.toFixed(1)}px)`; $('wipe').setAttribute('aria-valuenow', Math.round(100 - wipe * 100));
   const [l, r] = [$('wipe').firstElementChild, $('wipe').lastElementChild]; l.style.opacity = x < l.offsetWidth + 54 || (W >= 1000 && wipe < .02) ? 0 : 1; r.style.opacity = x > W - r.offsetWidth - 54 ? 0 : 1;
 }
 
-/* ------------------------------------------------------------------ управление рассказом */
+/* ------------------------------------------------------------------ управление рассказом */ await soft.pause(0);
 function start(s, instant) {
   step = s; time = instant ? STEPS[s].dur : 0; playing = !instant; rate = 1; waited = 0; touched = false; wipeUser = false; wipeGoal = null; wipe = s === 3 && instant ? 0 : 1;
   aim(SHOTS[s === 1 && instant ? '1b' : s], instant); fillText(); pose(step, time); moveCamera(0); runColumns(0, true); dirty = true; drawUi();
@@ -819,7 +822,7 @@ let wipeOff = 0;
 $('wipe').addEventListener('pointerdown', e => { grab(); $('wipe').setPointerCapture(e.pointerId); wipeOff = wipeX() - e.clientX; e.preventDefault(); });
 $('wipe').addEventListener('pointermove', e => { if ($('wipe').hasPointerCapture(e.pointerId)) wipe = clamp((e.clientX + wipeOff - wipe0()) / (region.x + region.w - wipe0())); });
 
-/* ------------------------------------------------------------------ размеры экрана */
+/* ------------------------------------------------------------------ размеры экрана */ await soft.pause(0);
 let quality = 1;
 function resize() {
   W = innerWidth; H = innerHeight; const stacked = W < 1000, small = H <= 860;
@@ -835,7 +838,7 @@ function resize() {
 addEventListener('resize', resize);
 canvas.addEventListener('webglcontextrestored', () => dirty = true);          // видеокарта перезапустилась: тени считаем заново
 
-/* ------------------------------------------------------------------ кадр */
+/* ------------------------------------------------------------------ кадр */ await soft.pause(0);
 let last = 0, slow = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (document.hidden) { last = now; return; }
@@ -864,5 +867,9 @@ apply();
 await Promise.all([400, 500, 600, 650].map(w => document.fonts.load(w + " 82px 'Golos Text'", 'янв 0123 ҚӘң ₸')));
 fillPage();
 onLang(() => { fillPage(); fillText(); drawUi(); });                           // меняются только надписи: шаг, время и камера остаются
-resize(); intro(); requestAnimationFrame(t => { last = t; frame(t); });
+resize(); intro(); setSun(HOME.az, HOME.el);
+canvas.classList.add('dim');
+await soft.ready(() => { renderer.shadowMap.needsUpdate = true; camera.updateMatrixWorld(); renderer.render(scene, camera); mapShadows(); }, scene); dirty = true;
+canvas.classList.remove('dim');
+requestAnimationFrame(t => { last = t; frame(t); });
 window.demo = { gpu: () => { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return [e && g.getParameter(e.UNMASKED_RENDERER_WEBGL), renderer.info.render, quality]; }, go, get step() { return step; }, get time() { return time; }, set time(v) { time = v; } };

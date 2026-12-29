@@ -5,6 +5,7 @@ import { FullScreenQuad } from './vendor/postprocessing/Pass.js';
 import { SimplexNoise } from './vendor/math/SimplexNoise.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { CASE, SAVING, SAVING_PCT, FLOOR_H, OFFICE, HALL, blocks, mln } from './case.js';
+import { smooth } from './smooth.js';
 import { t as tr, lang, LANGS, MONTHS, MON, apply, setLang, onLang } from './i18n.js';
 
 const $ = s => document.querySelector(s);
@@ -21,6 +22,7 @@ const canvas = $('#scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // перевод в sRGB делает последний проход
+const soft = smooth(renderer);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.BasicShadowMap; // мягкость даёт поворот четырёх проб, накопление кадров убирает зерно
 {
@@ -35,7 +37,7 @@ renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 16 / 9, 8, 4200);
 
-/* ---------- общие величины для всех шейдеров ---------- */
+/* ---------- общие величины для всех шейдеров ---------- */ await soft.pause(0);
 const lin = hex => new THREE.Color(hex); // three переводит hex в линейный цвет сам
 function paletteTexture() { // палитра тепловизора
   const stops = [[0, '#0a0824'], [.14, '#17104a'], [.3, '#481080'], [.46, '#a8187f'], [.6, '#e8474f'], [.74, '#ff8a2e'], [.88, '#ffc95a'], [1, '#fff4c8']];
@@ -151,7 +153,7 @@ function dress(mat, o) {
   return mat;
 }
 
-/* ---------- геометрия здания ---------- */
+/* ---------- геометрия здания ---------- */ await soft.pause(0);
 const O = OFFICE, HX = (HALL.x0 + HALL.x1) / 2, ENTRY = (O.x0 + O.x1) / 2, GATE_Z = HALL.z1 - 13.5;
 const roofY = (b, x) => b.wing === 'hall' ? HALL.height + HALL.ridge * (1 - Math.abs(x - HX) / (HALL.x1 - HX)) : b.height; // у цеха пологая двускатная крыша
 const TINTS = { // цвет зоны: офис по этажам, цех по пролётам
@@ -293,7 +295,7 @@ const find = id => B.find(b => b.id === id), ROOF = lin('#a8cbe0');
 const vent = (n, m, x0, x1, z0, z1, y) => { for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const edge = !i || !j || i === n - 1 || j === m - 1, x = lerp(x0, x1, (i + .5 + (rnd() - .5) * .6) / n), z = lerp(z0, z1, (j + .5 + (rnd() - .5) * .6) / m); plumes.push([x, y(x) - .5, z, 5 + rnd() * 4.5, 11 + rnd() * 11, rnd(), edge ? 1 : .8]); } };
 vent(6, 6, O.x0, O.x1, O.z0 + 3, O.z1, () => O.height); vent(7, 8, HALL.x0, HALL.x1, HALL.z0, HALL.z1, x => roofY(B[0], x));
 
-/* ---------- карта земли: расстояние до стен, дорожки, свет фонарей, свет окон ---------- */
+/* ---------- карта земли: расстояние до стен, дорожки, свет фонарей, свет окон ---------- */ await soft.pause(0);
 const PATHS = [
   { w: 3, pts: [[ENTRY, 46], [ENTRY, 58], [-8, 70], [-10, 84]] },
   { w: 4.6, pts: [[-190, 112], [-100, 95], [-10, 86], [58, 84], [130, 92], [190, 110]] },
@@ -324,7 +326,7 @@ function pathDist(x, z) {
   t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.uMap.value = t;
 }
 
-/* ---------- материалы ---------- */
+/* ---------- материалы ---------- */ await soft.pause(0);
 const lambert = o => new THREE.MeshLambertMaterial(o);
 const WARM = 'vec3(1.,.62,.3)';
 const shellMat = real => dress(lambert({ side: real ? THREE.DoubleSide : THREE.FrontSide }), {
@@ -460,7 +462,7 @@ for (const [src, mat] of [[shell, shellMat], [trimMesh, trimMat], [winMesh, winM
   m.receiveShadow = src.receiveShadow; m.frustumCulled = false; real.add(m);
 }
 
-/* ---------- земля, холмы, горы ---------- */
+/* ---------- земля, холмы, горы ---------- */ await soft.pause(0);
 const simplex = new SimplexNoise({ random: rnd });
 const ns = (x, y) => simplex.noise(x, y);
 function terrainH(x, z) {
@@ -518,7 +520,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(3200, 48, 24), new THREE.Sha
 }));
 sky.frustumCulled = false; sky.renderOrder = 4; scene.add(sky);
 
-/* ---------- деревья ---------- */
+/* ---------- деревья ---------- */ await soft.pause(0);
 const NEAR = [];
 function firGeometry(layers, points, rough) { // ярусы лап: звезда с провисшими концами
   const pos = [], idx = [], trunk = .07, n = points * 2;
@@ -561,7 +563,7 @@ function forest(list, geo, shadow) {
   forest(near, firGeometry(14, 8, .3), true); forest(mid, firGeometry(8, 6, .3), false); forest(far, firGeometry(4, 4, .2), false);
 }
 
-/* ---------- чертёж: план этажа, который остаётся за линией ---------- */
+/* ---------- чертёж: план этажа, который остаётся за линией ---------- */ await soft.pause(0);
 let plan;
 {
   const EXT = 176, N = 3072, k = N / EXT, OZ = 8, cv = document.createElement('canvas'); cv.width = cv.height = N;
@@ -609,7 +611,7 @@ let plan;
   plan.renderOrder = 4.5; plan.visible = false; scene.add(plan);
 }
 
-/* ---------- люди, машины, фонари ---------- */
+/* ---------- люди, машины, фонари ---------- */ await soft.pause(0);
 const propMat = dress(lambert({ vertexColors: true }), {
   key: 'prop', vHead: 'attribute vec3 aCol; varying vec3 vC;', vPre: `vC=aCol; transformed *= 1.-uModel*smoothstep(0.,3.,uScan-dot(instanceMatrix[3].xz,${ALONG}));`, fHead: 'varying vec3 vC;',
   albedo: 'vec4 L=land(vW); vec3 k=vColor.rgb; float glow=step(1.5,k.r); diffuseColor.rgb = k.b<.02 ? vC : min(k,vec3(1.)); if(k.g>.9 && k.r<1.5) diffuseColor.rgb = mix(vC, vec3(.75,.8,.88), uSnow*.85);',
@@ -638,14 +640,14 @@ function props(geo, list) {
   props(lamp, LAMPS.map(([x, z]) => ({ x, z, c: '#111111' })));
 }
 
-/* ---------- свет ---------- */
+/* ---------- свет ---------- */ await soft.pause(0);
 const moon = new THREE.DirectionalLight('#a9c4ee', .92); moon.position.set(-150, 135, -95); moon.castShadow = true;
 Object.assign(moon.shadow.camera, { left: -112, right: 112, top: 100, bottom: -100, near: 20, far: 460 });
 moon.shadow.mapSize.set(4096, 4096); moon.shadow.bias = -.0004; moon.shadow.normalBias = .12; moon.shadow.radius = 3.4; moon.shadow.intensity = .72;
 const hemi = new THREE.HemisphereLight('#5f7ba6', '#2a3140', .40);
 scene.add(moon, hemi);
 
-/* ---------- тёплый воздух ---------- */
+/* ---------- тёплый воздух ---------- */ await soft.pause(0);
 let plumeMesh;
 {
   const g = new THREE.InstancedBufferGeometry(); const p = new THREE.PlaneGeometry(1, 1); p.translate(0, .5, 0); g.index = p.index; g.attributes.position = p.attributes.position; g.attributes.uv = p.attributes.uv;
@@ -672,7 +674,7 @@ let plumeMesh;
   });
   plumeMesh = new THREE.Mesh(g, m); plumeMesh.frustumCulled = false; plumeMesh.renderOrder = 5; scene.add(plumeMesh);
 }
-/* ---------- снегопад ---------- */
+/* ---------- снегопад ---------- */ await soft.pause(0);
 let flakes;
 {
   const n = 3400, p = new Float32Array(n * 3), k = new Float32Array(n); for (let i = 0; i < n; i++) { p.set([rnd(), rnd(), rnd()], i * 3); k[i] = rnd(); }
@@ -689,7 +691,7 @@ let flakes;
   flakes.frustumCulled = false; flakes.renderOrder = 6; flakes.userData.uH = uH; scene.add(flakes);
 }
 
-/* ---------- постобработка: сглаживание, мягкое свечение, тон ---------- */
+/* ---------- постобработка: сглаживание, мягкое свечение, тон ---------- */ await soft.pause(0);
 const PACKED = { type: THREE.HalfFloatType, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' }; // вдвое легче для встроенной графики
 const rtMain = new THREE.WebGLRenderTarget(4, 4, { ...PACKED, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
 const past = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { ...PACKED, depthBuffer: false }));
@@ -743,7 +745,7 @@ function renderFrame() {
   renderer.setRenderTarget(null); final.render(renderer);
 }
 
-/* ---------- камера ---------- */
+/* ---------- камера ---------- */ await soft.pause(0);
 const controls = new OrbitControls(camera, canvas);
 controls.enablePan = false; controls.enableDamping = true; controls.dampingFactor = .06; controls.rotateSpeed = .55;
 controls.minPolarAngle = .92; controls.maxPolarAngle = 1.46;
@@ -756,7 +758,7 @@ const shotOf = i => narrow ? { ...SHOTS[i], pol: SHOTS[i].pol - (i === 1 ? 6 : 1
 const cam = { az: 22, pol: 70, d: 136, drift: 0, touched: 0 };
 let fit = 1, low = 0; // low: окно невысокое, надписи занимают больше места, здание чуть дальше и выше
 
-/* ---------- размеры ---------- */
+/* ---------- размеры ---------- */ await soft.pause(0);
 const DPR = Math.min(devicePixelRatio || 1, 1.5);
 let dpr = DPR, W = 1, H = 1, narrow = false;
 function resize() {
@@ -778,16 +780,16 @@ function shiftView(to, side = pan) { lift = to ?? (lift < 0 ? liftGoal() : lift)
 const panGoal = () => narrow ? 0 : SHOTS[st.step].pan;
 const liftGoal = () => narrow ? (st.step > 1 ? .13 : .07) : [.075, .105, .085, .1][st.step] + low * (st.step ? .035 : .01);
 
-/* ---------- подписи на модели ---------- */
+/* ---------- подписи на модели ---------- */ await soft.pause(0);
 const LABELS = [
   { t: { ru: 'Офис', kk: 'Кеңсе' }, p: [ENTRY, O.height, 27], h: 78 }, { t: { ru: 'Цех', kk: 'Цех' }, p: [HX, HALL.height + HALL.ridge, -27], h: 58 },
 ].map(l => { const e = document.createElement('div'); e.className = 'lb'; e.append(document.createElement('span')); e.style.setProperty('--h', l.h); $('#labels').append(e); return { ...l, e, v: new V3() }; });
 
-/* ---------- цифры ---------- */
+/* ---------- цифры ---------- */ await soft.pause(0);
 const base = CASE.base, prop = CASE.proposed;
 const HMAX = Math.max(...base.heat), heatOf = v => Math.pow(v / HMAX, .7);
 const SNOW = [1, 1, .72, .22, 0, 0, 0, 0, 0, .12, .6, 1], DAY = [0, .05, .25, .5, .8, 1, 1, .85, .55, .3, .08, 0];
-const at = (arr, m) => { const i = Math.floor(clamp(m, 0, 11)), k = ss(0, 1, clamp(m, 0, 11) - i); return lerp(arr[i], arr[Math.min(11, i + 1)], k); };
+const at = (arr, m) => { m = (m % 12 + 12) % 12; const i = Math.floor(m), k = ss(0, 1, m - i); return lerp(arr[i], arr[(i + 1) % 12], k); };   // год по кругу: после декабря январь
 const num = n => mln(n).split('\u00a0')[0]; // 13 574 297 → «13,6»
 const word = (n, a, b, c) => { const d = n % 100, u = n % 10; return d > 10 && d < 20 ? c : u === 1 ? a : u > 1 && u < 5 ? b : c; };
 $('#save').textContent = num(SAVING); $('#pct').textContent = Math.round(SAVING_PCT) + '\u00a0%';
@@ -803,7 +805,7 @@ const digits = (el, s) => { // крупное число: каждая цифр�
   while (el.children.length > s.length) el.lastChild.remove();
   [...s].forEach((c, i) => { const k = el.children[i]; put(k, c); k.className = c === ',' ? 'sep' : ''; });
 };
-/* ---------- язык: меняются только надписи, сцена и ход шага остаются как есть ---------- */
+/* ---------- язык: меняются только надписи, сцена и ход шага остаются как есть ---------- */ await soft.pause(0);
 $('#lang').append(...LANGS.map(([id, name]) => { const b = document.createElement('button'); b.type = 'button'; b.lang = b.dataset.l = id; b.textContent = name; b.addEventListener('click', () => setLang(id)); return b; }));
 function relabel() {
   $('#place').textContent = tr(CASE.name);
@@ -819,7 +821,7 @@ apply(); relabel();
 document.fonts.ready.then(foot);
 for (const f of ['400 16px Onest', '700 16px Oswald']) document.fonts.load(f, 'ӘҚ₸'); // казахские буквы готовы до переключения
 
-/* ---------- сценарий ---------- */
+/* ---------- сценарий ---------- */ await soft.pause(0);
 const DUR = [7, 9.4, 10.6, 7.5], WAIT = 6;
 const st = { step: 0, t: 0, auto: true, userSplit: null, userMonth: null, first: true };
 const A = { scan: -90, build: 1e4, model: 0, expl: 0, thermal: 0, front: 0, month: 0, split: 1.02, bars: 0, fall: 0 }; // текущие величины
@@ -842,7 +844,7 @@ function go(step, o = {}) {
   if (calm > 240 && dpr < DPR && raises < 3) { raises++; calm = 0; dpr = Math.min(DPR, dpr + .15); resize(); } // видеокарта освободилась: возвращаем чёткость на смене шага
   if (step === 1 && from !== 1) { A.scan = -700; A.build = -700; A.model = 1; A.expl = 1; }
   if (step === 2 && from < 2) { A.front = 0; A.month = 0; }
-  if (step === 3) A.split = 1.02;
+  if (step === 3) { A.split = 1.02; if (A.month > 6) A.month -= 12; }   // к январю идём через Новый год, а не назад через лето
   document.querySelectorAll('.say>div').forEach((d, i) => d.classList.toggle('on', i === step));
   document.querySelectorAll('nav button').forEach((b, i) => { b.classList.toggle('done', i < step); i === step ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); b.lastElementChild.style.transform = ''; });
   $('#next').classList.toggle('end', step === 3);
@@ -926,7 +928,7 @@ function paintUI() {
   }
 }
 
-/* ---------- управление ---------- */
+/* ---------- управление ---------- */ await soft.pause(0);
 const hold = () => { st.auto = false; }; // зритель взялся сам: шаг больше не переключается
 canvas.addEventListener('pointerdown', () => { hold(); });
 controls.addEventListener('start', () => { cam.touched = performance.now(); });
@@ -959,7 +961,7 @@ addEventListener('keydown', e => { // PageDown и PageUp присылает пу
   else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); next(); }
 });
 
-/* ---------- кадр ---------- */
+/* ---------- кадр ---------- */ await soft.pause(0);
 let last = 0, slow = 0, frames = 0, calm = 0, raises = 0;
 function frame(now) {
   if (document.hidden) { last = 0; return; }
@@ -976,5 +978,6 @@ function frame(now) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = 0; requestAnimationFrame(frame); } });
 addEventListener('resize', resize);
 go(0); st.first = true;
-resize(); renderer.shadowMap.needsUpdate = true; real.visible = plan.visible = lineMesh.visible = true; renderer.compile(scene, camera); advance(0); paintUI(); renderFrame();
+resize(); real.visible = plan.visible = lineMesh.visible = true; advance(0); paintUI();
+await soft.ready(() => { renderer.shadowMap.needsUpdate = true; renderFrame(); }, scene); fresh = true; renderer.shadowMap.needsUpdate = true; advance(0); renderFrame();
 requestAnimationFrame(t => { $('#veil').classList.add('off'); frame(t); });

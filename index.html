@@ -7,6 +7,7 @@
 <meta name="description" content="ИИ строит модель здания по чертежам, считает расходы на энергию и предлагает, что исправить.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
+<link rel="preload" as="image" href="hero.jpg" fetchpriority="high"><link rel="preload" as="font" type="font/woff2" href="fonts/golos-text-cyrillic.woff2" crossorigin>
 <link rel="stylesheet" href="fonts.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1715);--ink:light-dark(#14211f,#e9f1ef);--dim:light-dark(#55645f,#9db0ab);--line:light-dark(#d5dedb,#29403b);--green:light-dark(#00796d,#4fc4b3);--deep:#004a42;--hot:light-dark(#d2491f,#ff8a5c)}
@@ -69,7 +70,7 @@ video::cue{font:500 58% 'Golos Text',sans-serif;line-height:1.35;color:#fff;back
 </head>
 <body>
 <header id="hero">
-<video id="bg" muted loop playsinline preload="auto" poster="hero.jpg" src="hero.mp4" aria-hidden="true" tabindex="-1"></video>
+<video id="bg" muted loop playsinline preload="none" poster="hero.jpg" aria-hidden="true" tabindex="-1"><source src="hero-av1.mp4" type='video/mp4; codecs="av01.0.08M.08"'><source src="hero.mp4" type="video/mp4"></video>
 <div class="top"><span class="who">Satbayev University <i></i> EST Group <i></i> Neomind Impact Technologies</span><img class="sana" src="ai-sana.svg" alt="AI-Sana" width="96" height="52"><span class="demo" data-kk="Прототип">Прототип</span><span class="seg" role="group" aria-label="Язык"><button type="button" id="lkk" data-l="kk" aria-pressed="false" lang="kk">Қазақша</button><button type="button" id="lru" data-l="ru" aria-pressed="true">Русский</button></span></div>
 <div class="open">
 <div><h1 data-kk="ЖИ ғимараттың ақшаны қай жерде жоғалтатынын көреді">ИИ видит, где здание теряет деньги</h1>
@@ -78,7 +79,7 @@ video::cue{font:500 58% 'Golos Text',sans-serif;line-height:1.35;color:#fff;back
 </div>
 </header>
 <section id="stage">
-<iframe id="live" title="Программа" src="d.html#ru" allow="fullscreen" allowfullscreen></iframe>
+<iframe id="live" title="Программа" allow="fullscreen" allowfullscreen></iframe>
 <div id="bar"><span class="tabs" id="pick" role="group" aria-label="Разделы программы"><button type="button" data-v="d" aria-pressed="true" data-kk="Сызба мен модель">Чертёж и модель</button><button type="button" data-v="a" aria-pressed="false" data-kk="Жылдық есептеу">Расчёт года</button><button type="button" data-v="b" aria-pressed="false" data-kk="Тепловизор">Тепловизор</button><button type="button" data-v="c" aria-pressed="false" data-kk="Жаңа ғимарат">Новое здание</button></span><button class="btn" id="full" type="button" data-kk="Толық экран">На весь экран</button></div>
 </section>
 <section id="save"><div class="in">
@@ -91,7 +92,7 @@ video::cue{font:500 58% 'Golos Text',sans-serif;line-height:1.35;color:#fff;back
 </div></div></section>
 <section class="tint" id="film"><div class="in">
 <h2 data-kk="Бұл қалай жұмыс істейді">Как это работает</h2>
-<video controls preload="metadata" playsinline poster="film.jpg" src="film.mp4"><track kind="captions" srclang="ru" label="Русский" src="film.ru.vtt" default><track kind="captions" srclang="kk" label="Қазақша" src="film.kk.vtt"></video>
+<video controls preload="none" playsinline poster="film.jpg" src="film.mp4"><track kind="captions" srclang="ru" label="Русский" src="film.ru.vtt" default><track kind="captions" srclang="kk" label="Қазақша" src="film.kk.vtt"></video>
 </div></section>
 <section id="team"><div class="in">
 <div class="head"><h2 data-kk="Әзірлеушілер">Разработчики</h2><img class="sana" src="ai-sana.svg" alt="AI-Sana" width="118" height="64"></div>
@@ -107,7 +108,12 @@ video::cue{font:500 58% 'Golos Text',sans-serif;line-height:1.35;color:#fff;back
 const $=i=>document.getElementById(i),live=$('live'),btns=[...document.querySelectorAll('#pick button')],langs=[...document.querySelectorAll('.seg button')],tx=[...document.querySelectorAll('[data-kk]')];
 tx.forEach(e=>e.dataset.ru=e.textContent);
 let cur='d',lang='ru';live.dataset.v='d';
-const bg=$('bg');if(matchMedia('(prefers-reduced-motion:reduce)').matches)bg.preload='none';else new IntersectionObserver(([e])=>e.isIntersecting?bg.play().catch(()=>{}):bg.pause()).observe(bg);
+const bg=$('bg');// Порядок загрузки: первый экран, потом программа, потом фон и остальные разделы
+const start=()=>{if(!live.getAttribute('src'))live.src=cur+'.html#'+lang},ready=document.readyState==='complete'?Promise.resolve():new Promise(r=>addEventListener('load',r,{once:true}));
+for(const e of['pointerdown','wheel','keydown','touchstart'])addEventListener(e,start,{once:true,passive:true,capture:true});
+ready.then(()=>{setTimeout(start,300);if(!matchMedia('(prefers-reduced-motion:reduce)').matches)new IntersectionObserver(([e])=>e.isIntersecting?bg.play().catch(()=>{}):bg.pause()).observe(bg)});
+live.addEventListener('load',()=>live.getAttribute('src')&&setTimeout(()=>{for(const h of['a.html','a.js','case.js','b.html','b.js','vendor/postprocessing/Pass.js','vendor/math/SimplexNoise.js','c.html','c.js'])document.head.append(Object.assign(document.createElement('link'),{rel:'prefetch',href:h}))},4000),{once:true});
+{const v=document.querySelector('#film video'),o=new IntersectionObserver(([e])=>{if(e.isIntersecting){v.preload='metadata';o.disconnect()}},{rootMargin:'60%'});o.observe(v)}
 const subs=[...document.querySelector('#film video').textTracks];
 const setL=l=>{if(l!==lang&&subs.some(t=>t.mode==='showing'))subs.forEach(t=>t.mode=t.language===l?'showing':'disabled');lang=l;document.documentElement.lang=l;langs.forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));tx.forEach(e=>e.textContent=e.dataset[l]);live.title=l==='kk'?'Бағдарлама':'Программа';$('pick').setAttribute('aria-label',l==='kk'?'Бағдарлама бөлімдері':'Разделы программы');live.contentWindow?.postMessage({lang:l},'*')};
 langs.forEach(b=>b.addEventListener('click',()=>setL(b.dataset.l)));

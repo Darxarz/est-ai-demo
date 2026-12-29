@@ -7,6 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="fonts.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="modulepreload" href="vendor/three.module.min.js"><link rel="modulepreload" href="d.js"><link rel="modulepreload" href="vendor/controls/OrbitControls.js"><link rel="modulepreload" href="vendor/environments/RoomEnvironment.js"><link rel="modulepreload" href="smooth.js"><link rel="modulepreload" href="i18n.js"><link rel="modulepreload" href="psd.js"><link rel="modulepreload" href="engine.js"><link rel="modulepreload" href="model.js"><link rel="modulepreload" href="d-text.js"><link rel="modulepreload" href="d-geo.js"><link rel="modulepreload" href="vendor/utils/BufferGeometryUtils.js"><link rel="modulepreload" href="d-tex.js"><link rel="modulepreload" href="d-sheets.js"><link rel="modulepreload" href="d-model.js"><link rel="modulepreload" href="vendor/lines/LineSegments2.js"><link rel="modulepreload" href="vendor/lines/LineSegmentsGeometry.js"><link rel="modulepreload" href="vendor/lines/LineMaterial.js"><link rel="modulepreload" href="d-panel.js"><link rel="modulepreload" href="case.js">
 <style>
 :root{--pw:31.5rem;--pww:52rem;--g:#00887A;--gd:#004A42;--gl:#E3F1EE;--am:#D98B0B;--aml:#FFF3DA;--amd:#7A4B00;--ink:#1D2A2F;--mid:#526067;--line:#DAD5C8;--paper:#FFFDF8;--heat:#C8432B;--e:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box;margin:0}
@@ -15,7 +16,7 @@ body{font-family:'Onest','Golos Text',system-ui,sans-serif;color:var(--ink);back
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:max(48px,2.6rem);touch-action:manipulation}
 :focus-visible{outline:3px solid var(--g);outline-offset:3px;border-radius:.5rem}
 [hidden]{display:none!important}
-#scene{position:fixed;inset:0}#scene canvas{display:block;width:100%;height:100%;touch-action:none;outline-offset:-4px}
+#scene{position:fixed;inset:0}#scene canvas{transition:opacity .3s;display:block;width:100%;height:100%;touch-action:none;outline-offset:-4px}
 #top{position:fixed;left:0;right:0;top:0;padding:1.3rem 1.6rem 0;display:flex;justify-content:space-between;align-items:flex-start;gap:1.5rem;pointer-events:none;z-index:3}
 #top>*{pointer-events:auto}
 #head{background:var(--paper);border-radius:.75rem;padding:.85rem 1.3rem .95rem;max-width:44rem;box-shadow:0 .1rem .3rem rgba(70,50,20,.16),0 .8rem 2rem rgba(70,50,20,.10)}

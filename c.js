@@ -6,6 +6,7 @@ import { LineSegmentsGeometry } from './vendor/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from './vendor/lines/LineMaterial.js';
 import { calc, area, CITIES, MEASURES, FLOOR_H, WWR, T_IN } from './engine.js';
 import { WALL, ROOF, WOOL, R as sumR, UNIF } from './psd.js';
+import { smooth } from './smooth.js';
 import { t as tr, lang, LANGS, MON, apply, setLang, onLang } from './i18n.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -173,6 +174,7 @@ const dimSegs = d => { const k = 0.9, s = [], n = [(d.b[0]-d.a[0]), (d.b[1]-d.a[
 
 const board = $('#board'), gl = $('#gl'), ink = $('#ink'), g2 = ink.getContext('2d');
 const renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: 'high-performance' });
+const soft = smooth(renderer);
 renderer.localClippingEnabled = true;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 const C = { green: 0x004A42, white: 0xffffff, wall: 0xE3EFEA, roof: 0xC3DBD3, coral: 0xFF6A45, ink: 0x06302B, shade: 0x00362F };
@@ -262,7 +264,7 @@ const grid = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI
     }` }));
 grid.renderOrder = -2; scene.add(grid);
 
-/* ---------- Здание ---------- */
+/* ---------- Здание ---------- */ await soft.pause(0);
 
 // Всё, что плавно меняется
 const A = { cut: 0, az: 0, pol: 0.0005, d: 1500, tx: 0, ty: 0, tz: 0, sx: 0, sy: 0, ink: 1, chalk: 0, tint: 0, labs: 0,
@@ -406,7 +408,7 @@ function build(poly, floors) {
 }
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-/* ---------- Время: плавные изменения и паузы на одних часах ---------- */
+/* ---------- Время: плавные изменения и паузы на одних часах ---------- */ await soft.pause(0);
 
 let now = 0, run = 0; const tweens = new Map(), timers = new Set();
 const ease = { io: t => t < .5 ? 4*t*t*t : 1 - (-2*t + 2) ** 3 / 2, out: t => 1 - (1 - t) ** 3, lin: t => t };
@@ -418,7 +420,7 @@ function tick(dt) {
   for (const t of timers) if (now >= t.t) { timers.delete(t); t.r(); }
 }
 
-/* ---------- Доска: камера, рисование, подписи ---------- */
+/* ---------- Доска: камера, рисование, подписи ---------- */ await soft.pause(0);
 
 let W = 1, HH = 1, rem = 16, mpp = 0.1, dpr = 1;
 const TAN = Math.tan(camera.fov * Math.PI / 360);
@@ -559,7 +561,7 @@ function drawLabels(dt) {
     g2.beginPath(); g2.arc(...l.p, .3*rem, 0, 7); g2.fillStyle = `rgba(244,250,247,${A.labs})`; g2.fill(); g2.strokeStyle = `rgba(6,48,43,${A.labs})`; g2.stroke(); }
 }
 
-/* ---------- Кадр ---------- */
+/* ---------- Кадр ---------- */ await soft.pause(0);
 
 const heatT = v => A.tint * Math.min(1, (v / .42) ** .95);
 const shear = new THREE.Matrix4(), scl = new THREE.Matrix4();
@@ -587,7 +589,7 @@ function frame(t) {
   if (S.mode !== 'intro' && !S.busy && now - touched > 60000) intro();
 }
 
-/* ---------- Ход показа ---------- */
+/* ---------- Ход показа ---------- */ await soft.pause(0);
 
 let R0 = null, R1 = null, touched = 0;
 const result = on => calc({ poly: S.poly, floors: S.floors, city: S.city, on });
@@ -688,7 +690,7 @@ function setFloors(n) {
   settle = 0; zoomK = 1; aim(600, A.az, A.pol > .2 ? A.pol : VIEW.pol);
 }
 
-/* ---------- Палец на доске ---------- */
+/* ---------- Палец на доске ---------- */ await soft.pause(0);
 
 const ptr = new Map(); let strokeId = null, settle = 0, zoomK = 1, stroke = null, spin = [0, 0], pinch = 0;
 const local = e => { const r = gl.getBoundingClientRect(); return [clamp(e.clientX - r.left, 0, W), clamp(e.clientY - r.top, 0, HH)]; };
@@ -729,7 +731,7 @@ function finish() {
 }
 function stats() { const p = live?.poly; $('.live').style.opacity = p ? 1 : .4; $('#lvN').textContent = p ? p.length - (live.closed ? 0 : 1) : 0; $('#lvP').textContent = `${num(p ? pathLen(p, live.closed) : 0)}${NB}м`; $('#lvA').textContent = `${num(p && p.length > 2 ? Math.abs(area(p)) : 0)}${NB}м²`; }
 
-/* ---------- Правая колонка ---------- */
+/* ---------- Правая колонка ---------- */ await soft.pause(0);
 
 $$('.steps').forEach((u, k) => { u.innerHTML = IDLE_STEPS.slice(0, k ? 4 : 5).map(() => `<li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10.5l5 5L17 5"/></svg><span></span></li>`).join(''); });
 $('#introRes').innerHTML = $('#res').innerHTML;
@@ -775,7 +777,7 @@ function relabel() {
 onLang(() => { if (/^#(ru|kk)$/.test(location.hash)) try { history.replaceState(null, '', '#' + lang); } catch {} relabel(); });
 addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) intro(); });
 
-/* ---------- Лист расчёта ---------- */
+/* ---------- Лист расчёта ---------- */ await soft.pause(0);
 
 $('#open').onclick = () => { $('#sheet').innerHTML = sheet(); $('#dlg').showModal(); $('#sheet').scrollTop = 0; };
 $('#shut').onclick = () => $('#dlg').close(); $('#dlg').onclick = e => { if (e.target === $('#dlg')) $('#dlg').close(); };
@@ -805,4 +807,10 @@ function sheet() {
 
 window.demo = { lang: setLang, setPoly, preset, measure, auto, setFloors, city, recognise, draw: drawMode, intro,
   state: () => ({ mode: S.mode, phase, poly: S.poly, walls: S.poly?.length, floors: S.floors, city: S.city, on: S.on, heat0: R0?.heat, heat1: R1?.heat, cost0: R0?.cost, cost1: R1?.cost, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
-document.fonts.load('500 40px Onest', 'м 0').finally(() => { relabel(); new ResizeObserver(resize).observe(board); resize(); requestAnimationFrame(frame); intro(); });
+document.fonts.load('500 40px Onest', 'м 0').finally(async () => {
+  relabel(); new ResizeObserver(resize).observe(board); resize();
+  build(PRESETS[0].poly, 3);   // пробное здание за кадром: все материалы готовы до первого показа
+  await soft.ready(() => { renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }, scene);
+  scene.remove(B.group); B.group.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); B.atlas?.dispose(); B = null; dirty = true;
+  requestAnimationFrame(frame); intro();
+});
