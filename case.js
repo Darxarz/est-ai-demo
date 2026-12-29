@@ -1,18 +1,18 @@
-// Общие данные и геометрия для всех вариантов. Метры, градусы, тысячи тенге.
-// Цифры: презентации EST Group, энергомодель института КБТУ (Алматы). Исходный расчёт сделан в рублях,
-// здесь он пересчитан в тенге по официальному курсу Нацбанка РК.
-export const RATE = 5.58, RATE_DATE = '24.12.2026';   // тенге за 1 рубль
-const k = a => a.map(v => v * RATE);
+// Общие данные и геометрия для двух сцен. Метры, тысячи тенге.
+// Цифры: презентация EST Group, энергомодель завода Wilo (Алматы, LEED Gold, март 2018). Суммы в источнике сразу в тенге.
 export const CASE = {
-  name: { ru: 'Институт КБТУ, Алматы', kk: 'ҚБТУ институты, Алматы' },
+  name: { ru: 'Завод Wilo, Алматы', kk: 'Wilo зауыты, Алматы' },
   // тыс. ₸ по месяцам; total, elTotal, heatTotal в тенге
-  base:     { el: k([1431,1327,1450,1339,1282,1365,1464,1390,1313,1335,1424,1512]), heat: k([596,549,399,164,42,15,8,27,88,222,457,569]),
-              total: 19767778*RATE, elTotal: 16632536*RATE, heatTotal: 3135242*RATE },
-  proposed: { el: k([1043,980,1081,1039,1049,1108,1129,1109,1070,995,1051,1112]), heat: k([196,185,138,53,12,7,2,9,27,65,149,197]),
-              total: 13805313*RATE, elTotal: 12765998*RATE, heatTotal: 1039316*RATE },
+  proposed: { el: [738,691,789,773,771,811,829,824,797,757,758,787], heat: [145,120,78,17,2,0,0,0,1,17,71,126],
+              total: 9902925, elTotal: 9325840, heatTotal: 577085 },
 };
-export const SAVING = CASE.base.total - CASE.proposed.total;       // ≈ 33,3 млн ₸ в год
-export const SAVING_PCT = SAVING / CASE.base.total * 100;          // 30,2 %
+{ // У базового варианта в источнике есть только годовые суммы: 10 849 и 2 726 тыс. ₸.
+  // По месяцам они разложены в той же пропорции, что улучшенный вариант. Поэтому месячные числа базового варианта на экране не подписываем.
+  const p = CASE.proposed, sum = a => a.reduce((x, y) => x + y, 0), to = (a, t) => a.map(v => v * t / sum(a));
+  CASE.base = { el: to(p.el, 10848.6), heat: to(p.heat, 2725.7), total: 13574297, elTotal: 10848600, heatTotal: 2725700 };
+}
+export const SAVING = CASE.base.total - CASE.proposed.total;       // 3 671 372 ₸ в год
+export const SAVING_PCT = SAVING / CASE.base.total * 100;          // 27,0 %
 // Этапы методики EST Group, как в их презентации по энергомоделированию
 export const METHOD = [
   { ru: 'Строит трёхмерную геометрию',          kk: 'Үшөлшемді геометрияны құрады' },
@@ -21,37 +21,25 @@ export const METHOD = [
   { ru: 'Задаёт работу инженерных систем',       kk: 'Инженерлік жүйелердің жұмыс режимін белгілейді' },
   { ru: 'Проигрывает год жизни здания',          kk: 'Ғимараттың бір жылын модельдейді' },
 ];
-// Суммы: 110 304 201 → «110,3 млн ₸»
+// Суммы: 13 574 297 → «13,6 млн ₸»
 export const mln = n => (n / 1e6).toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '\u00a0млн\u00a0₸';
 export const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/\u00a0|\u202f/g, '\u202f');
 
-// Здание повторяет силуэт энергомодели с того же слайда: центральный корпус и четыре крыла, ступенями вниз.
-export const FLOOR_H = 3.8;
-const HALF = 8;
-const wing = (id, pts, floors) => ({ id, pts, floors });
-export const WINGS = [
-  wing('w', [[-9,17],[-32,23],[-54,31],[-74,42]], [4,4,3]),
-  wing('s', [[8,25],[29,47],[49,65],[66,77]],     [4,3,2]),
-  wing('e', [[9,-17],[34,-23],[58,-25],[80,-22]], [4,4,2]),
-  wing('n', [[-7,-26],[-25,-46],[-39,-64],[-49,-82]], [4,3,2]),
-];
-export const CORE = { id: 'core', poly: [[-10,-32],[10,-32],[10,32],[-10,32]], floors: 4 };
-
-// Возвращает блоки: { id, wing, step, poly: [[x,z]x4], floors, base, height }. step: порядок сборки.
+// Здание повторяет силуэт энергомодели с того же слайда: двухэтажный офис с козырьком впереди (z вперёд, к зрителю)
+// и одноэтажный высокий цех за ним, шире офиса вправо. Размеры приблизительные, сняты с картинки.
+export const FLOOR_H = 4.2;
+export const OFFICE = { x0: -26, x1: 14, z0: 4, z1: 44, floors: 2, height: 8.4 };    // стеклянные фасады, вход посередине стороны z1
+export const HALL   = { x0: -26, x1: 26, z0: -50, z1: 4, floors: 1, height: 12.8, ridge: 1.6 };  // конёк вдоль z, ленточные окна под крышей, ворота на стороне x1
+const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+// Тепловые зоны: офис 4 части × 2 этажа, цех 3 пролёта × 2 стороны конька. Всего 14.
+// { id, wing: 'office'|'hall', step: порядок сборки, poly: [[x,z]x4], floors, height }
 export function blocks() {
-  const out = [{ id: 'core', wing: 'core', step: 0, poly: CORE.poly, floors: CORE.floors, height: CORE.floors * FLOOR_H }];
-  for (const w of WINGS) {
-    const n = w.pts.length, side = [];
-    for (let i = 0; i < n; i++) {
-      const a = w.pts[Math.max(0, i - 1)], b = w.pts[Math.min(n - 1, i + 1)];
-      const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
-      const nx = -dz / l * HALF, nz = dx / l * HALF, p = w.pts[i];
-      side.push([[p[0] + nx, p[1] + nz], [p[0] - nx, p[1] - nz]]);
-    }
-    for (let i = 0; i < n - 1; i++) out.push({
-      id: w.id + i, wing: w.id, step: i + 1, floors: w.floors[i], height: w.floors[i] * FLOOR_H,
-      poly: [side[i][1], side[i + 1][1], side[i + 1][0], side[i][0]], // обход как у CORE; рёбра 0 и 2 — длинные фасады, 1 — дальний торец, 3 — стык
-    });
+  const O = OFFICE, H = HALL, ox = (O.x0 + O.x1) / 2, oz = (O.z0 + O.z1) / 2, hx = (H.x0 + H.x1) / 2, out = [];
+  for (let k = 0; k < 3; k++) for (const s of [0, 1]) {
+    const L = (H.z1 - H.z0) / 3, z1 = H.z1 - L * k;
+    out.push({ id: `hall${k}${s}`, wing: 'hall', step: k, floors: 1, height: H.height, poly: rect(s ? hx : H.x0, z1 - L, s ? H.x1 : hx, z1) });
   }
+  for (const [i, r] of [[O.x0, O.z0, ox, oz], [ox, O.z0, O.x1, oz], [O.x0, oz, ox, O.z1], [ox, oz, O.x1, O.z1]].entries())
+    out.push({ id: 'office' + i, wing: 'office', step: 3 + (i >> 1), floors: O.floors, height: O.height, poly: rect(...r) });
   return out;
 }

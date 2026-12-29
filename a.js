@@ -5,7 +5,7 @@ import { LineSegments2 } from './vendor/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from './vendor/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from './vendor/lines/LineMaterial.js';
 import { mergeVertices } from './vendor/utils/BufferGeometryUtils.js';
-import { CASE, SAVING, METHOD, RATE, mln, blocks, CORE, FLOOR_H } from './case.js';
+import { CASE, SAVING, METHOD, mln, fmt, blocks, OFFICE, HALL, FLOOR_H } from './case.js';
 import { MONTHS, MON, LANGS, lang, t as tr, apply, setLang, onLang } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -20,14 +20,14 @@ const settle = t => t >= 1 ? 1 : 1 - Math.exp(-6.5 * t) * Math.cos(7.2 * t) * (1
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 /* ------------------------------------------------------------------ размеры */
-const TURN = 20 * Math.PI / 180, SHIFT = [-7, -2];                  // разворот здания на подмакетнике
-const toWorld = ([x, z]) => [x * Math.cos(TURN) + z * Math.sin(TURN) + SHIFT[0], -x * Math.sin(TURN) + z * Math.cos(TURN) + SHIFT[1]];
+const S = 1.32, TURN = -40 * Math.PI / 180, SHIFT = [-4, 5];         // масштаб здания и разворот на подмакетнике
+const toWorld = ([x, z]) => [(x * Math.cos(TURN) + z * Math.sin(TURN)) * S + SHIFT[0], (-x * Math.sin(TURN) + z * Math.cos(TURN)) * S + SHIFT[1]];
 const PLINTH = { x: 107, z: 88, h: 9 };                              // полуразмеры
 const PAPER = { x: 99, z: 80 };
 const TRAY = { x: 97, z0: 88, len: 27, top: -4.5, h: 4.5 };          // выдвижная полка с графиком
 const GROUND = -PLINTH.h - .6;
 const TOP = -.35;                                                    // верх фанеры, бумага лежит на нуле
-const COL = { step: 15, w: 11.4, d: 5.6, z: TRAY.z0 + 7.5, k: 29 / (2100 * RATE) };    // столбики: метров на тысячу тенге
+const COL = { step: 15, w: 11.4, d: 5.6, z: TRAY.z0 + 7.5, k: 29 / 1600 };    // столбики: метров на тысячу тенге
 
 /* ------------------------------------------------------------------ сцена */
 const canvas = $('scene');
@@ -71,79 +71,70 @@ float getShadow(sampler2D map, vec2 size, float intensity, float bias, float rad
 }
 #endif`;
 
-/* ------------------------------------------------------------------ здание: контуры */
-// Каждая рёберная линия блока либо наружная стена, либо стык с соседом.
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k];
+/* ------------------------------------------------------------------ здание: стены и проёмы */
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k];
 const mix2 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const cross2 = (a, b) => a[0] * b[1] - a[1] * b[0];
-const inCore = ([x, z], e = 0) => Math.abs(x) < 10 - e && Math.abs(z) < 32 - e;
+const O = OFFICE, HA = HALL, TH = .45;
+const DOOR = (O.x0 + O.x1) / 2, SLICE = (HA.z1 - HA.z0) / 3, BAYL = SLICE / 2;           // ось входа; цех собирается тремя частями по два шага колонн
+// Стена от P к Q, наружу смотрит вправо по ходу. trim: на сколько внутренняя грань короче у каждого конца.
+const wallOf = (P, Q, trim, open) => { const L = dist(P, Q), d = [(Q[0] - P[0]) / L, (Q[1] - P[1]) / L]; return { P, Q, L, d, o: [d[1], -d[0]], trim, open }; };
+const along = (w, x, off = 0) => add(add(w.P, w.d, x), w.o, off);        // точка в осях стены: вдоль и наружу
 
-function hitCore(from, toward) {                                     // где стена крыла упирается в центральный корпус
-  const d = sub(toward, from); let t0 = -1e9;
-  for (const [i, half] of [[0, 10], [1, 32]]) if (Math.abs(d[i]) > 1e-6) t0 = Math.max(t0, Math.min((-half - from[i]) / d[i], (half - from[i]) / d[i]));
-  return add(from, d, t0);
+const BAYS = 12;                                                       // витраж офиса: шаг стоек 3,3 м
+function officeWalls(f) {
+  const glass = (w, front) => { const b = w.L / BAYS; for (let k = 0; k < BAYS; k++) { const mid = along(w, b * (k + .5))[0]; w.open.push({ x0: b * k + .17, x1: b * (k + 1) - .17, y0: front && !f && Math.abs(mid - DOOR) < 5 ? .34 : .6, y1: 3.86 }); } return w; };
+  return [glass(wallOf([O.x1, O.z1], [O.x0, O.z1], [TH, TH], []), true), glass(wallOf([O.x0, O.z1], [O.x0, O.z0], [TH, 0], [])), glass(wallOf([O.x1, O.z0], [O.x1, O.z1], [0, TH], []))];
 }
-
-const raw = blocks(), parts = [];
-const coreCuts = [[], [], [], []];                                   // занятые крыльями участки на четырёх гранях
-for (const b of raw) {
-  if (b.id === 'core') continue;
-  const i = +b.id.slice(1), next = raw.find(q => q.id === b.wing + (i + 1)), prev = raw.find(q => q.id === b.wing + (i - 1));
-  let [a0, a1, b1, b0] = b.poly;                                      // a и b: длинные фасады
-  const p = { ...b, a0, a1, b0, b1, prevFloors: prev ? prev.floors : 4, nextFloors: next ? next.floors : 0 };
-  if (i === 0) {
-    p.a0 = a0 = hitCore(a1, a0); p.b0 = b0 = hitCore(b1, b0);
-    const corner = [[10, 32], [-10, -32]].find(c => { const s = v => cross2(sub(a1, a0), sub(v, a0)); return s(c) * s(b1) > 0 && cross2(sub(b1, b0), sub(c, b0)) * cross2(sub(b1, b0), sub(a1, b0)) > 0 && dist(c, mix2(a0, b0, .5)) < 16; });
-    p.pts = corner ? [a0, a1, b1, b0, corner] : [a0, a1, b1, b0];
-    p.wall = corner ? ['ext', 'end', 'ext', 'core', 'core'] : ['ext', 'end', 'ext', 'core'];
-    p.cuts = corner ? [[b0, corner], [corner, a0]] : [[b0, a0]];
-  } else { p.pts = [a0, a1, b1, b0]; p.wall = ['ext', 'end', 'ext', 'start']; }
-  parts.push(p);
+function hallWalls(k) {                                                 // боковые стены части k, у крайних частей ещё и торец
+  const z1 = HA.z1 - SLICE * k, z0 = z1 - SLICE, strip = () => [0, 1].map(i => ({ x0: BAYL * (i + .5) - 2.5, x1: BAYL * (i + .5) + 2.5, y0: 9.3, y1: 10.7 }));
+  const right = wallOf([HA.x1, z0], [HA.x1, z1], [k === 2 ? TH : 0, k ? 0 : TH], strip()), left = wallOf([HA.x0, z1], [HA.x0, z0], [k ? 0 : TH, k === 2 ? TH : 0], strip()), out = [left, right];
+  if (k === 0) { right.open.push({ x0: SLICE - 8, x1: SLICE - 3, y0: 0, y1: 5.2, gate: true }, { x0: 2.2, x1: 3.8, y0: 0, y1: 2.5, gate: true }); out.push(wallOf([HA.x1, HA.z1], [HA.x0, HA.z1], [TH, TH], [])); }
+  if (k === 2) out.push(wallOf([HA.x0, HA.z0], [HA.x1, HA.z0], [TH, TH], []));
+  return out;
 }
-{ // периметр центрального корпуса без участков, к которым примыкают крылья
-  const c = [[-10, -32], [10, -32], [10, 32], [-10, 32]], pts = [], wall = [];
-  for (let e = 0; e < 4; e++) {
-    const P = c[e], Q = c[(e + 1) % 4], L = dist(P, Q), at = v => ((v[0] - P[0]) * (Q[0] - P[0]) + (v[1] - P[1]) * (Q[1] - P[1])) / L;
-    const on = v => Math.abs(cross2(sub(Q, P), sub(v, P))) / L < .01;
-    const cuts = parts.flatMap(p => p.cuts || []).filter(([u, v]) => on(u) && on(v)).map(([u, v]) => [at(u), at(v)].sort((x, y) => x - y)).sort((x, y) => x[0] - y[0]);
-    let s = 0;
-    for (const [u, v] of cuts) { if (u > s + .05) { pts.push(mix2(P, Q, s / L)); wall.push('ext'); } pts.push(mix2(P, Q, u / L)); wall.push('core'); s = v; }
-    if (s < L - .05) { pts.push(mix2(P, Q, s / L)); wall.push('ext'); }
-  }
-  parts.unshift({ ...raw[0], pts, wall, nextFloors: 0, prevFloors: 0 });
-}
-for (const p of parts) {                                             // единый обход
-  let s = 0; p.pts.forEach((v, i) => s += cross2(v, p.pts[(i + 1) % p.pts.length]));
-  if (s < 0) { p.pts.reverse(); p.wall.reverse(); p.wall.push(p.wall.shift()); }
-}
-const isWall = (p, i, f) => {
-  const w = p.wall[i];
-  return w === 'ext' || (w === 'end' && f >= p.nextFloors);           // ниже соседа стены нет, выше есть
-};
 
 /* ------------------------------------------------------------------ сборка геометрии */
 class Build {
   constructor() { this.p = []; this.n = []; this.c = []; this.h = []; }
   tri(a, b, c, n, tone, heat) {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const d = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
-    for (const q of d < 0 ? [a, c, b] : [a, b, c]) { this.p.push(...q); this.n.push(...n); this.c.push(tone, tone, tone); this.h.push(heat); }
+    const d = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2], col = tone.length ? tone : [tone, tone, tone];
+    for (const q of d < 0 ? [a, c, b] : [a, b, c]) { this.p.push(...q); this.n.push(...n); this.c.push(...col); this.h.push(heat); }
   }
   quad(a, b, c, d, n, tone = 1, heat = 0) { this.tri(a, b, c, n, tone, heat); this.tri(a, c, d, n, tone, heat); }
-  flat(poly, y, tone, heat) {
-    const v = poly.map(q => new THREE.Vector2(...q));
-    for (const f of THREE.ShapeUtils.triangulateShape(v, [])) this.tri(...f.map(i => [poly[i][0], y, poly[i][1]]), [0, 1, 0], tone, heat);
+  flat(x0, z0, x1, z1, y, tone, heat) { this.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, 1, 0], tone, heat); }
+  hexa(b, t, tone = 1, heat = 0) {                                       // любой шестигранник: четыре точки снизу, четыре сверху
+    const mid = [0, 1, 2].map(i => [...b, ...t].reduce((s, q) => s + q[i], 0) / 8);
+    for (const q of [b, t, ...[0, 1, 2, 3].map(i => [b[i], b[(i + 1) % 4], t[(i + 1) % 4], t[i]])]) {
+      const u = [0, 1, 2].map(i => q[2][i] - q[0][i]), v = [0, 1, 2].map(i => q[3][i] - q[1][i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const l = Math.hypot(...n) || 1, c = [0, 1, 2].map(i => (q[0][i] + q[1][i] + q[2][i] + q[3][i]) / 4 - mid[i]), k = (n[0] * c[0] + n[1] * c[1] + n[2] * c[2] < 0 ? -1 : 1) / l;
+      this.quad(...q, n.map(x => x * k), tone, heat);
+    }
   }
-  box(a, b, th, y0, y1, tone = 1, heat = 0) {                                    // тонкая перегородка от a до b
-    const d = sub(b, a), l = Math.hypot(...d), n = [-d[1] / l * th / 2, d[0] / l * th / 2], N = [n[0] / th * 2, 0, n[1] / th * 2];
-    const A = add(a, n), B = add(b, n), C = add(b, n, -1), D = add(a, n, -1), at = (p, y) => [p[0], y, p[1]];
-    this.quad(at(A, y0), at(B, y0), at(B, y1), at(A, y1), N, tone, heat);
-    this.quad(at(D, y0), at(C, y0), at(C, y1), at(D, y1), N.map(v => -v), tone, heat);
-    this.quad(at(A, y1), at(B, y1), at(C, y1), at(D, y1), [0, 1, 0], tone, heat);
-    const e = [d[0] / l, 0, d[1] / l];
-    this.quad(at(B, y0), at(C, y0), at(C, y1), at(B, y1), e, tone, heat);
-    this.quad(at(A, y0), at(D, y0), at(D, y1), at(A, y1), e.map(v => -v), tone, heat);
+  block(x0, z0, x1, z1, y0, y1, tone, heat) { const r = y => [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]; this.hexa(r(y0), r(y1), tone, heat); }
+  slab(w, x0, x1, o0, o1, y0, y1, tone, heat) {                           // брусок в осях стены: пояски, стойки, полотна ворот
+    const q = [along(w, x0, o0), along(w, x1, o0), along(w, x1, o1), along(w, x0, o1)]; this.hexa(q.map(v => [v[0], y0, v[1]]), q.map(v => [v[0], y1, v[1]]), tone, heat);
+  }
+  box(a, b, th, y0, y1, tone = 1, heat = 0) {                             // тонкая перегородка от a до b
+    const l = dist(a, b), n = [-(b[1] - a[1]) / l * th / 2, (b[0] - a[0]) / l * th / 2], q = [add(a, n), add(b, n), add(b, n, -1), add(a, n, -1)];
+    this.hexa(q.map(v => [v[0], y0, v[1]]), q.map(v => [v[0], y1, v[1]]), tone, heat);
+  }
+  wall(w, H, heat, tone = 1) {                                            // стена с проёмами и толщиной
+    const uniq = a => [...new Set(a.map(v => +v.toFixed(4)))].sort((x, y) => x - y), xs = uniq([0, w.L, ...w.open.flatMap(q => [q.x0, q.x1])]), ys = uniq([0, H, ...w.open.flatMap(q => [q.y0, q.y1])]);
+    const out = (x, y) => { const v = along(w, x); return [v[0], y, v[1]]; }, inn = (x, y) => { const v = along(w, clamp(x, w.trim[0], w.L - w.trim[1]), -TH); return [v[0], y, v[1]]; };
+    const N = [w.o[0], 0, w.o[1]], back = N.map(v => -v), D = [w.d[0], 0, w.d[1]], Dm = D.map(v => -v);
+    for (let a = 1; a < xs.length; a++) for (let b = 1; b < ys.length; b++) {
+      const [x0, x1, y0, y1] = [xs[a - 1], xs[a], ys[b - 1], ys[b]], mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      if (w.open.some(q => mx > q.x0 && mx < q.x1 && my > q.y0 && my < q.y1)) continue;
+      this.quad(out(x0, y0), out(x1, y0), out(x1, y1), out(x0, y1), N, tone, heat); this.quad(inn(x0, y0), inn(x1, y0), inn(x1, y1), inn(x0, y1), back, .97, 0);
+    }
+    for (const { x0, x1, y0, y1 } of w.open) {
+      if (y0 > 0) this.quad(out(x0, y0), out(x1, y0), inn(x1, y0), inn(x0, y0), [0, 1, 0], 1, heat);
+      this.quad(out(x0, y1), out(x1, y1), inn(x1, y1), inn(x0, y1), [0, -1, 0], .92, heat);
+      this.quad(out(x0, y0), out(x0, y1), inn(x0, y1), inn(x0, y0), D, 1, heat); this.quad(out(x1, y0), out(x1, y1), inn(x1, y1), inn(x1, y0), Dm, 1, heat);
+    }
+    this.quad(out(0, H), out(w.L, H), inn(w.L, H), inn(0, H), [0, 1, 0], 1, 0);
   }
   done() {
     const g = new THREE.BufferGeometry();
@@ -154,81 +145,32 @@ class Build {
     return g;
   }
 }
-// Точка стены i на её конце, сдвинутая внутрь на th, с аккуратным углом к соседней грани.
-function corner(p, i, end, th, f) {
-  const n = p.pts.length, P = p.pts[i], Q = p.pts[(i + 1) % n], V = end ? Q : P, j = end ? (i + 1) % n : (i + n - 1) % n;
-  const dir = (a, b) => { const d = sub(b, a), l = Math.hypot(...d); return [d[0] / l, d[1] / l]; };
-  const d = dir(P, Q), m = [-d[1], d[0]], e = dir(p.pts[j], p.pts[(j + 1) % n]), k = isWall(p, j, f) ? th : 0, me = [-e[1], e[0]];
-  const c = cross2(d, e);
-  if (Math.abs(c) < .05) return add(V, m, th);
-  const A = add(V, m, th), B = add(V, me, k), t = cross2(sub(B, A), e) / c;
-  return add(A, d, t);
-}
-const TH = .45, SILL = 1.0, HEAD = 3.05, BAY = 3.4;
-const windowsList = [];                                               // окна всех этажей, дальше один общий набор
-const plan = { outer: [], inner: [] };                                 // линии чертежа
 
-function bays(L) { const n = L > 4.5 ? Math.max(1, Math.round((L - 1.4) / BAY)) : 0; return { n, bw: n ? (L - 1.4) / n : 0 }; }
-
-function facade(g, p, i, f, heat) {
-  const P = p.pts[i], Q = p.pts[(i + 1) % p.pts.length], L = dist(P, Q), d = [(Q[0] - P[0]) / L, (Q[1] - P[1]) / L], o = [d[1], -d[0]], N = [o[0], 0, o[1]];
-  const Pi = corner(p, i, 0, TH, f), Qi = corner(p, i, 1, TH, f), along = v => (v[0] - P[0]) * d[0] + (v[1] - P[1]) * d[1], q0 = along(Pi), q1 = along(Qi);
-  const { n, bw } = bays(L), ww = bw * .66, xs = [0];
-  for (let k = 0; k < n; k++) xs.push(.7 + bw * k + (bw - ww) / 2, .7 + bw * k + (bw + ww) / 2);
-  xs.push(L);
-  const ys = [0, SILL, HEAD, FLOOR_H], out = (x, y) => [P[0] + d[0] * x, y, P[1] + d[1] * x], inn = (x, y) => { x = clamp(x, q0, q1); return [P[0] + d[0] * x - o[0] * TH, y, P[1] + d[1] * x - o[1] * TH]; };
-  const back = N.map(v => -v), D = [d[0], 0, d[1]], Dm = D.map(v => -v);
-  for (let a = 0; a < xs.length - 1; a++) for (let b = 0; b < 3; b++) {
-    const [x0, x1, y0, y1] = [xs[a], xs[a + 1], ys[b], ys[b + 1]];
-    if (b === 1 && a % 2) {
-      g.quad(out(x0, y0), out(x1, y0), inn(x1, y0), inn(x0, y0), [0, 1, 0], 1, heat);
-      g.quad(out(x0, y1), out(x1, y1), inn(x1, y1), inn(x0, y1), [0, -1, 0], .92, heat);
-      g.quad(out(x0, y0), out(x0, y1), inn(x0, y1), inn(x0, y0), D, 1, heat);
-      g.quad(out(x1, y0), out(x1, y1), inn(x1, y1), inn(x1, y0), Dm, 1, heat);
-      windowsList.push({ x: (x0 + x1) / 2, P, d, o, w: x1 - x0, f, step: p.step, floors: p.floors, along: x0 / L, heat: Math.min(1, heat + .42) });
-    } else {
-      g.quad(out(x0, y0), out(x1, y0), out(x1, y1), out(x0, y1), N, 1, heat + (b === 0 ? .07 : b === 2 ? .04 : -.03));
-      g.quad(inn(x0, y0), inn(x1, y0), inn(x1, y1), inn(x0, y1), back, .97, 0);
-    }
-  }
-  const y = FLOOR_H; g.quad(out(0, y), out(L, y), [Qi[0], y, Qi[1]], [Pi[0], y, Pi[1]], [0, 1, 0], 1, 0);
-  ledge(g, p, i, f, .3, 0, .42, heat);
+/* ------------------------------------------------------------------ планировка: кабинеты по бокам, вестибюль с атриумом, цех с сеткой колонн */
+const SIDES = [[O.x0 + TH, O.x0 + 9, 1], [O.x1 - TH, O.x1 - 9, -1]];       // наружная стена, стена коридора, куда открыт коридор
+const ROOMZ = [O.z0, 11, 17.6, 24.2, 30.8, 37.4, O.z1 - TH], CORE = { x0: -13, x1: 1, z0: 8, z1: 19, cut: [-8.4, -3.4] }, ATRIUM = { x0: -11, x1: -1, z0: 23, z1: 34 };
+const ROOMS = SIDES.flatMap(([a, b]) => ROOMZ.slice(1).map((z, i) => [Math.min(a, b), ROOMZ[i], Math.max(a, b), z])).concat([[CORE.x0, CORE.z0, CORE.cut[0], CORE.z1], [CORE.cut[0], CORE.z0, CORE.cut[1], CORE.z1], [CORE.cut[1], CORE.z0, CORE.x1, CORE.z1]]);
+const DOORS = [];                                                        // [петля, куда смотрит полотно, куда закрывается]
+function partitions(emit) {
+  for (const [a, b, s] of SIDES) ROOMZ.slice(1).forEach((z, i) => { emit([b, ROOMZ[i]], [b, z - 1.7]); if (i < 5) emit([a, z], [b, z]); });
+  const C = CORE; emit([C.x0, C.z0], [C.x1, C.z0]); emit([C.x0, C.z0], [C.x0, C.z1]); emit([C.x1, C.z0], [C.x1, C.z1]);
+  for (const x of C.cut) emit([x, C.z0], [x, C.z1]);
+  for (const [x0, x1] of [[C.x0, C.cut[0]], [C.cut[0], C.cut[1]], [C.cut[1], C.x1]]) emit([x0, C.z1], [x1 - 1.6, C.z1]);
 }
-function ledge(g, p, i, f, off, y0, y1, heat) {                         // тонкий выступающий поясок: линия этажа
-  const P = p.pts[i], Q = p.pts[(i + 1) % p.pts.length], A = corner(p, i, 0, -off, f), B = corner(p, i, 1, -off, f), L = dist(P, Q), N = [(Q[1] - P[1]) / L, 0, -(Q[0] - P[0]) / L];
-  g.quad([A[0], y0, A[1]], [B[0], y0, B[1]], [B[0], y1, B[1]], [A[0], y1, A[1]], N, 1, heat);
-  g.quad([A[0], y1, A[1]], [B[0], y1, B[1]], [Q[0], y1, Q[1]], [P[0], y1, P[1]], [0, 1, 0], 1, heat);
-  g.quad([A[0], y0, A[1]], [B[0], y0, B[1]], [Q[0], y0, Q[1]], [P[0], y0, P[1]], [0, -1, 0], .9, heat);
-}
-const CORE_ROOMS = [[-1, [-18, -11.5, -5, 1, 6.5]], [1, [-7, -1, 6, 12.5]]];  // сторона и поперечные стены
-const COLUMNS = [-29, -23.5, 18.5, 24, 29].flatMap(z => [[-4.6, z], [4.6, z]]);
-function rooms(p, emit) {                                              // перегородки: комнаты и коридоры
-  if (p.id === 'core') {                                               // коридор посередине, комнаты у свободных стен, на концах холлы с колоннами
-    for (const [side, zs] of CORE_ROOMS) {
-      for (const z of zs) emit([side * 2.4, z], [side * 9.6, z]);
-      for (let k = 1; k < zs.length; k++) emit([side * 2.4, zs[k - 1]], [side * 2.4, zs[k] - 1.5]);
-    }
-    for (const [x, z] of COLUMNS) emit([x - .35, z], [x + .35, z], .7);
-    return;
-  }
-  const L = dist(mix2(p.a0, p.b0, .5), mix2(p.a1, p.b1, .5)), n = Math.max(2, Math.round(L / 6.4));
-  const at = (t, s) => { const A = mix2(p.a0, p.a1, t), B = mix2(p.b0, p.b1, t); return mix2(A, B, s); };
-  const put = (u, v) => { if (!inCore(u, -.3) && !inCore(v, -.3)) emit(u, v); };
-  for (let k = 0; k < n; k++) for (const s of [0, 1]) {
-    const c = s ? .59 : .41, wall = s ? .975 : .025;
-    put(at((k + .08) / n, c), at((k + .78) / n, c));
-    if (k) put(at(k / n, c), at(k / n, wall));
-  }
-}
+for (const [, b, s] of SIDES) ROOMZ.slice(1).forEach(z => DOORS.push([[b, z - .2], [-s, 0], [0, -1]]));
+for (const x of [...CORE.cut, CORE.x1]) DOORS.push([[x - .15, CORE.z1], [0, 1], [-1, 0]]);
+const GRID = { x: [-9, 9], z: [1, 2, 3, 4, 5].map(i => HA.z1 - BAYL * i) };
+// станки, сборочные столы и стеллажи: x0, z0, x1, z1, высота
+const MACHINES = [[-3.4, -11, 3.4, -8.6, 1.5], [-3.4, -20, 3.4, -17.6, 1.5], [-3.4, -29, 3.4, -26.6, 1.5], [-3.4, -38, 3.4, -35.6, 1.5], [-22.6, -45, -20.8, -26, 4.4], [-18, -45, -16.2, -26, 4.4], [-21, -12, -15, -9, 2.4], [-21, -20, -15, -17, 2.4], [14, -45, 21, -42, 2.6], [14, -36, 21, -33, 2.6], [14, -27, 21, -24, 2.6]];
 
 /* ------------------------------------------------------------------ карта высот для мягкого затенения в углах */
 const HM = 256, HR = 125;
-const roomLines = [], outline = parts.map(p => ({ p, poly: p.pts.map(toWorld) }));
+const outline = [[HA, HA.height], [O, O.height + .3]].map(([r, h]) => ({ h: h * S, poly: [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]].map(toWorld) }));
 const inside = (pt, poly) => { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]) r = !r; } return r; };
 const heights = new Float32Array(HM * HM);
 for (let j = 0; j < HM; j++) for (let i = 0; i < HM; i++) {
   const v = [((i + .5) / HM * 2 - 1) * HR, ((j + .5) / HM * 2 - 1) * HR];
-  for (const o of outline) if (inside(v, o.poly)) { heights[j * HM + i] = o.p.height + 1; break; }
+  for (const o of outline) if (inside(v, o.poly)) { heights[j * HM + i] = o.h; break; }
 }
 function blur(src, r) {
   let a = src;
@@ -330,58 +272,106 @@ function patchFragment(s, kind) {
 const plain = (g, v = 0) => { g.setAttribute('aHeat', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(v), 1)); return g; };
 const mesh = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; return o; };
 
-/* ------------------------------------------------------------------ здание: сетки по этажам */
+/* ------------------------------------------------------------------ здание: части, которые собираются по очереди */
 const building = new THREE.Group(); building.rotation.y = TURN; building.position.set(SHIFT[0], 0, SHIFT[1]);
 scene.add(building);
-const matBuild = model(3, { vertexColors: true });
-const units = [];                                                      // {mesh, part, floor, roof}
-for (const p of parts) {
-  for (let f = 0; f < p.floors; f++) {
-    const g = new Build();
-    p.wall.forEach((_, i) => {
-      if (!isWall(p, i, f)) return;
-      const a = p.pts[i], b = p.pts[(i + 1) % p.pts.length], north = clamp(-(toWorld(b)[0] - toWorld(a)[0]) / dist(a, b)) ;
-      facade(g, p, i, f, .36 + .14 * north + (f === 0 ? .14 : 0) + (p.wall[i] === 'end' ? .16 : 0) + (p.id === 'core' ? .14 : 0));
-    });
-    g.flat(p.pts, .3, .9, 0);
-    rooms(p, (a, b, w = .2) => g.box(a, b, w, .3, 3.35, 1));
-    const m = mesh(g.done(), matBuild); building.add(m); units.push({ m, p, f });
+const matBuild = model(3, { vertexColors: true }), GLASS = lin('#93a1a2').toArray();
+const units = [], windowsList = [];                                      // часть: {m, y, lift, t, drop}; lift: на сколько промежутков поднимается, когда макет раскрывают
+const unit3 = (g, y, lift, t, drop) => { const m = mesh(g.done(), matBuild); building.add(m); units.push({ m, y, lift, t, drop }); };
+const glaze = (w, y, lift, t, heat) => { for (const q of w.open) if (!q.gate) windowsList.push({ w, x: (q.x0 + q.x1) / 2, ww: q.x1 - q.x0, y: y + q.y0, h: q.y1 - q.y0, lift, t: t + .75 + q.x0 / w.L * .4 + rnd() * .12, heat }); };
+const T_OFFICE = [1.25, 2.0], T_HALL = [.25, .6, .95], T_ROOF = [2.35, 2.6, 2.85];
+
+for (let k = 0; k < 3; k++) {                                             // цех: стены с колоннами и рамами
+  const g = new Build(), walls = hallWalls(k), z1 = HA.z1 - SLICE * k, z0 = z1 - SLICE, H = HA.height, hx = (HA.x0 + HA.x1) / 2;
+  for (const w of walls) {
+    const end = Math.abs(w.d[0]) > .5; g.wall(w, H, .5); glaze(w, 0, 0, T_HALL[k], .95);
+    const free = (x, from, to) => { let y = from; for (const q of w.open.filter(q => x > q.x0 - .2 && x < q.x1 + .2).sort((a, b) => a.y0 - b.y0)) { if (q.y0 > y) g.slab(w, x - .13, x + .13, 0, .2, y, q.y0, 1, .5); y = q.y1; } if (to > y) g.slab(w, x - .13, x + .13, 0, .2, y, to, 1, .5); };
+    const n = Math.round(w.L / 2.25), rise = x => end ? HA.ridge * (1 - Math.abs(x / w.L * 2 - 1)) : 0;                  // вертикальные рёбра металлической обшивки
+    for (let i = end ? 0 : +(k > 0 && w.P[1] === z1); i <= n; i++) { const x = clamp(i * w.L / n, .13, w.L - .13); free(x, .7, H + rise(x) - .02); }
+    let x = 0; for (const q of [...w.open.filter(q => q.y0 === 0).sort((a, b) => a.x0 - b.x0), { x0: w.L }]) { g.slab(w, x - (end && !x ? .26 : 0), q.x0 + (end && q.x0 === w.L ? .26 : 0), 0, .26, 0, .7, .86, .6); x = q.x1; }   // цоколь
+    if (end) {                                                            // треугольник под коньком
+      const a = along(w, 0), b = along(w, w.L), c = along(w, w.L / 2), ai = along(w, 0, -TH), bi = along(w, w.L, -TH), ci = along(w, w.L / 2, -TH), v = (q, y) => [q[0], y, q[1]], N = [w.o[0], 0, w.o[1]];
+      g.tri(v(a, H), v(b, H), v(c, H + HA.ridge), N, 1, .5); g.tri(v(ai, H), v(bi, H), v(ci, H + HA.ridge), N.map(q => -q), .97, 0);
+    }
+    for (const q of w.open) if (q.gate) { const n = q.x1 - q.x0 > 3 ? 6 : 1, h = q.y1 / n; for (let i = 0; i < n; i++) g.slab(w, q.x0, q.x1, -.34, -.2, i * h + (i ? .07 : 0), (i + 1) * h, .8, .8); g.slab(w, q.x0, q.x1, -.4, -.34, 0, q.y1, .5, .8); }
   }
-  const g = new Build(), f = p.floors, H = 1.25;                         // крыша с парапетом
-  g.flat(p.pts, .35, .985, p.floors < 4 ? .72 : .58);
-  p.wall.forEach((w, i) => {
-    const free = w === 'ext' || (w === 'end' && p.nextFloors < f); if (!free && !(w === 'start' && p.prevFloors < f)) return;
-    const P = p.pts[i], Q = p.pts[(i + 1) % p.pts.length], L = dist(P, Q), N = [(Q[1] - P[1]) / L, 0, -(Q[0] - P[0]) / L];
-    const A = corner(p, i, 0, -.2, f - 1), B = corner(p, i, 1, -.2, f - 1), C = corner(p, i, 1, .5, f - 1), D = corner(p, i, 0, .5, f - 1), v = (q, y) => [q[0], y, q[1]];
-    g.quad(v(A, 0), v(B, 0), v(B, H), v(A, H), N, 1, .66); g.quad(v(A, H), v(B, H), v(C, H), v(D, H), [0, 1, 0], 1, .6);
-    g.quad(v(D, .35), v(C, .35), v(C, H), v(D, H), N.map(q => -q), 1, .7); g.quad(v(A, 0), v(B, 0), v(Q, 0), v(P, 0), [0, -1, 0], .9, .6);
-  });
-  // световые фонари и короба на крыше
-  if (p.id === 'core') { for (let z = -24; z <= 20; z += 5.5) g.box([-3.2, z], [3.2, z], 3.4, .35, 1.7, 1, .5); }
-  else {
-    const c = t => mix2(mix2(p.a0, p.a1, t), mix2(p.b0, p.b1, t), .5), L = dist(c(0), c(1)), n = Math.floor(L / 7);
-    for (let k = 0; k < n; k++) { const a = c((k + .5) / n - 1.5 / L), b = c((k + .5) / n + 1.5 / L); if (!inCore(a, -2)) g.box(a, b, 1.9, .35, k % 3 === 1 ? 2.3 : 1.35, 1, .5); }
+  g.flat(HA.x0 + .1, z0, HA.x1 - .1, z1, .3, .9, 0);
+  for (const z of GRID.z) if (z >= z0 - .01 && z < z1 - .01) {
+    for (const x of [HA.x0 + .9, ...GRID.x, HA.x1 - .9]) g.block(x - .35, z - .35, x + .35, z + .35, .3, H - .9, 1);
+    g.block(HA.x0 + TH, z - .22, HA.x1 - TH, z + .22, H - .95, H - .25, 1);
   }
-  const m = mesh(g.done(), matBuild); building.add(m); units.push({ m, p, f, roof: true });
+  for (const x of GRID.x) g.block(x - .18, z0 + (k === 2 ? TH : 0), x + .18, z1 - (k ? 0 : TH), H - .7, H - .3, 1);
+  for (const [a, b, c, d, h] of MACHINES) if (b >= z0 && b < z1) { if (h > 4) for (let i = 0; i < 3; i++) { g.block(a, b, c, d, .5 + i * 1.5, .75 + i * 1.5, .92); for (let z = b; z <= d - 2; z += 2.7) g.block(a + .15, z + .3, c - .15, z + 2.1, .75 + i * 1.5, 1.65 + i * 1.5, .84); } else { g.block(a, b, c, d, .3, h * .6, .86); g.block(a + .5, b + .4, lerp(a, c, .6), d - .4, h * .6, h, .95); } }
+  unit3(g, 0, 0, T_HALL[k]);
+  const r = new Build(), za = k === 2 ? z0 - .55 : z0, zb = k ? z1 : z1 + .55, slope = HA.ridge / (HA.x1 - hx), yAt = x => H + HA.ridge - Math.abs(x - hx) * slope;       // кровля: два пологих ската
+  const plate = (xa, xb, z2, z3, lo, hi, tone, heat) => { const q = [[xa, z2], [xb, z2], [xb, z3], [xa, z3]]; r.hexa(q.map(([x, z]) => [x, yAt(x) + lo, z]), q.map(([x, z]) => [x, yAt(x) + hi, z]), tone, heat); };
+  for (const s of [-1, 1]) {
+    const eave = hx + s * (HA.x1 - hx + .6); plate(eave, hx, za, zb, .02, .5, .98, .44);
+    for (let i = 0; i < 8; i++) { const z = lerp(z0, z1, (i + .5) / 8); plate(eave, hx + s * .5, z - .11, z + .11, .5, .6, 1, .44); }
+    plate(hx + s * .8, hx, za, zb, .5, .84, 1, .44);
+    if (k !== 1) for (const u of [.25, .75]) r.block(hx + s * 6 - .8, lerp(z0, z1, u) - .8, hx + s * 6 + .8, lerp(z0, z1, u) + .8, yAt(6) + .4, yAt(6) + 1.7, 1, .6);
+  }
+  unit3(r, 0, 2.1, T_ROOF[k], true);
 }
-{ // окна: одна рама со стеклом, повторённая сотни раз
+for (let f = 0; f < O.floors; f++) {                                      // офис: стеклянные фасады
+  const g = new Build(), heat = .62 + (f ? 0 : .1);
+  officeWalls(f).forEach((w, i) => {
+    g.wall(w, FLOOR_H, heat); glaze(w, f * FLOOR_H, f, T_OFFICE[f], 1);
+    const e = i ? 0 : .3; g.slab(w, -e, w.L + e, 0, .3, f ? -.18 : 0, f ? .42 : .34, f ? 1 : .86, heat);
+    for (let k = i ? 1 - (i > 1) : 0; k <= BAYS - (i === 1 ? 0 : i ? 1 : 0); k++) { const x = clamp(k * w.L / BAYS, .09, w.L - .09); g.slab(w, x - .09, x + .09, 0, .26, .34, FLOOR_H - .18, 1, heat); }
+  });
+  const A = ATRIUM, x0 = O.x0 + .1, x1 = O.x1 - .1, z1 = O.z1 - .1;
+  if (f) { g.flat(x0, O.z0, x1, A.z0, .3, .9, 0); g.flat(x0, A.z1, x1, z1, .3, .9, 0); g.flat(x0, A.z0, A.x0, A.z1, .3, .9, 0); g.flat(A.x1, A.z0, x1, A.z1, .3, .9, 0);
+    for (const [a, b] of [[[A.x0, A.z0], [A.x1, A.z0]], [[A.x1, A.z0], [A.x1, A.z1]], [[A.x1, A.z1], [A.x0, A.z1]], [[A.x0, A.z1], [A.x0, A.z0]]]) g.box(a, b, .15, 0, 1.4, 1); }
+  else { g.flat(x0, O.z0, x1, z1, .3, .9, 0); g.block(DOOR - 3, 28, DOOR + 3, 29.2, .3, 1.5, .9); }
+  partitions((a, b) => g.box(a, b, .2, .3, 3.5, 1));
+  unit3(g, f * FLOOR_H, f, T_OFFICE[f]);
+}
+{ // крыша офиса: серый парапет, фонарь над атриумом, вентиляция
+  const g = new Build(), H = 1.75; g.flat(O.x0, O.z0, O.x1, O.z1, .3, .985, .44);
+  officeWalls(1).forEach((w, i) => {
+    const e = i ? 0 : .36, a = i === 1 ? .5 : 0, b = i === 2 ? .5 : 0; g.slab(w, a - e, w.L - b + e, -.5, .36, -.18, H, .8, .66);
+    for (let k = 1; k < BAYS; k++) g.slab(w, k * w.L / BAYS - .07, k * w.L / BAYS + .07, .36, .48, -.18, H, .88, .66);
+  });
+  for (const [x0, z0, x1, z1] of [[ATRIUM.x0, ATRIUM.z0, ATRIUM.x1, ATRIUM.z1], [-12, 13, -5.5, 18.5]]) {
+    const zc = (z0 + z1) / 2, y = 1.35, top = y + (z1 - z0) * .16, pane = o => [[x0 + .35 - o, y + o, z0 + .35 - o], [x1 - .35 + o, y + o, z0 + .35 - o], [x1 - .35 + o, y + o, z1 - .35 + o], [x0 + .35 - o, y + o, z1 - .35 + o]];
+    g.block(x0, z0, x1, z1, .3, y, 1, .8); g.hexa(pane(0), [[x0 + .35, top, zc - .1], [x1 - .35, top, zc - .1], [x1 - .35, top, zc + .1], [x0 + .35, top, zc + .1]], GLASS, 1);
+    const n = Math.round((x1 - x0) / 1.6);
+    for (let k = 0; k <= n; k++) { const x = lerp(x0 + .45, x1 - .45, k / n); for (const z of [z0 + .3, z1 - .3]) g.hexa([[x - .08, y, z], [x + .08, y, z], [x + .08, top, zc], [x - .08, top, zc]], [[x - .08, y + .16, z], [x + .08, y + .16, z], [x + .08, top + .16, zc], [x - .08, top + .16, zc]], 1, .8); }
+  }
+  for (const [x0, z0, x1, z1, h] of [[5, 9, 10, 12, 2.2], [5, 15, 10, 18, 2.2], [-22, 9, -18, 12, 1.8], [2.5, 38, 5, 40.5, 1.3], [-20, 27, -17.5, 29.5, 1.3]]) g.block(x0, z0, x1, z1, .3, h, .95, .6);
+  g.block(7, 12, 8, 15, .5, 1.3, .92, .6);
+  unit3(g, O.floors * FLOOR_H, 2, 2.75, true);
+}
+{ // козырёк над входом на двух наклонных опорах
+  const g = new Build(), z = O.z1 + .32, D = 4.9, X = 6.4, y = 4.15;
+  for (const s of [-1, 1]) {
+    const leg = (x, w, zz, d, h) => [[x - w, h, zz - d], [x + w, h, zz - d], [x + w, h, zz + d], [x - w, h, zz + d]];
+    g.hexa(leg(DOOR + s * 5.3, .3, z + 3.5, .62, 0), leg(DOOR + s * 4.7, .22, z + 3.1, .4, y), 1);
+    g.block(DOOR + s * 4.7 - .2, z, DOOR + s * 4.7 + .2, z + D, y, y + .4, 1);
+  }
+  for (const q of [0, D - .3]) g.block(DOOR - X, z + q, DOOR + X, z + q + .3, y + .3, y + .72, 1);
+  for (const s of [-1, 1]) g.block(DOOR + s * X - .15, z, DOOR + s * X + .15, z + D, y + .3, y + .72, 1);
+  for (let k = 1; k < 9; k++) g.block(DOOR - X, z + k * (D - .3) / 9 + .02, DOOR + X, z + k * (D - .3) / 9 + .3, y + .42, y + .64, 1);
+  unit3(g, 0, 0, 2.7, true);
+}
+{ // окна: одна рама со стеклом, повторённая много раз
   const g = new THREE.BufferGeometry(), P = [], N = [], C = [], quad = (x0, y0, x1, y1, z, c) => { P.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z); for (let i = 0; i < 6; i++) { N.push(0, 0, 1); C.push(...c); } };
-  const glass = lin('#a9b4b4').toArray(), frame = [1, 1, 1];
-  quad(-.5, 0, .5, 1, -.32, glass);
-  for (const [a, b, c, d] of [[-.5, 0, -.45, 1], [.45, 0, .5, 1], [-.45, 0, .45, .05], [-.45, .95, .45, 1], [-.025, .05, .025, .95]]) quad(a, b, c, d, -.24, frame);
+  const frame = [1, 1, 1];
+  quad(-.5, 0, .5, 1, -.32, GLASS);
+  for (const [a, b, c, d] of [[-.5, 0, -.46, 1], [.46, 0, .5, 1], [-.46, 0, .46, .035], [-.46, .965, .46, 1], [-.02, .035, .02, .965]]) quad(a, b, c, d, -.24, frame);
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
   const n = windowsList.length, im = new THREE.InstancedMesh(g, model('win', { vertexColors: true }), n), info = new Float32Array(n * 4), M = new THREE.Matrix4();
-  windowsList.forEach((w, i) => {
-    const h = HEAD - SILL, x = w.P[0] + w.d[0] * w.x, z = w.P[1] + w.d[1] * w.x;
-    M.set(-w.d[0] * w.w, 0, w.o[0], x, 0, h, 0, SILL + w.f * FLOOR_H, -w.d[1] * w.w, 0, w.o[1], z, 0, 0, 0, 1);
-    im.setMatrixAt(i, M); info.set([w.f, unitStart(w.f, w.step) + .75 + w.along * .35 + rnd() * .15, w.heat, 1 / h], i * 4);
+  windowsList.forEach(({ w, x, ww, y, h, lift, t, heat }, i) => {
+    const [px, pz] = along(w, x);
+    M.set(-w.d[0] * ww, 0, w.o[0], px, 0, h, 0, y, -w.d[1] * ww, 0, w.o[1], pz, 0, 0, 0, 1);
+    im.setMatrixAt(i, M); info.set([lift, t, heat, 1 / h], i * 4);
   });
   g.setAttribute('aI', new THREE.InstancedBufferAttribute(info, 4));
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = s => { s.vertexShader = '#define DEPTH_ONLY\n' + s.vertexShader; patchVertex(s, true); };
   im.customDepthMaterial = depth; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; building.add(im);
 }
-function unitStart(f, step) { return .25 + f * .72 + step * .3; }
 
 /* ------------------------------------------------------------------ подмакетник, бумага, стол */
 const tex = (w, h, draw, srgb = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw(x, w, h); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
@@ -410,14 +400,20 @@ const paper = mesh(plain(new THREE.BoxGeometry(PAPER.x * 2, .35, PAPER.z * 2)), 
 
 /* ------------------------------------------------------------------ деревья, люди, машины */
 const extras = new THREE.Group(); scene.add(extras);
-const drive = { x: 13, z: 57, r: 12 };                                  // подъезд перед главным входом
-const blocked = (x, z) => nearAt(x, z) > .15 || Math.abs(x) > PAPER.x - 9 || Math.abs(z) > PAPER.z - 8 || Math.abs(Math.hypot(x - drive.x, z - drive.z) - drive.r) < 5.5 || (Math.abs(x - drive.x) < 7 && z > drive.z + 8) || (Math.abs(x - 4) < 9 && z > 26 && z < 46) || (x > 48 && z > 62) || (x > 42 && z < -54);
+const drive = { r: 9.4 }; [drive.x, drive.z] = toWorld([DOOR, O.z1 + 14.4]);   // круг перед входом
+const YARD = { x0: HA.x1 + 1.5, x1: 43, z0: -16, z1: 6, road: 36 }, PARK = { x: 48.4, z0: 8.5, step: 2.9, n: 6 };   // двор у ворот, дорога к нему и стоянка вдоль неё, в осях здания
+const toLocal = (x, z) => { const a = (x - SHIFT[0]) / S, b = (z - SHIFT[1]) / S; return [a * Math.cos(TURN) - b * Math.sin(TURN), a * Math.sin(TURN) + b * Math.cos(TURN)]; };
+const paved = (x, z, e = 0) => { const [a, b] = toLocal(x, z); return (a > YARD.x0 - e && a < YARD.x1 + e && b > YARD.z0 - e && b < YARD.z1 + e) || (a > YARD.road - e && a < YARD.x1 + e && b > 0) || (a > YARD.x1 - e && a < PARK.x + e && b > PARK.z0 - e && b < PARK.z0 + PARK.step * PARK.n + e); };
+const nearPlan = (a, b) => (b > O.z1 - 1 && Math.abs(a - DOOR) < 9) || (a > HA.x0 - 9.5 && a < HA.x1 + 3 && b > HA.z0 - 9.5 && b < HA.z1);      // дорожка ко входу и оси с кружками
+const blocked = (x, z) => nearAt(x, z) > .15 || Math.abs(x) > PAPER.x - 9 || Math.abs(z) > PAPER.z - 8 || Math.hypot(x - drive.x, z - drive.z) < drive.r + 6 || (Math.abs(x - drive.x) < 7 && z > drive.z) || paved(x, z, 3.4) || nearPlan(...toLocal(x, z)) || (x > 42 && z < -54);
 const trees = [];
-for (let i = 0; i < 2600 && trees.length < 74; i++) {
+for (let i = 0; i < 3200 && trees.length < 78; i++) {
   const a = rnd() * 6.283, r = 30 + rnd() * 95, x = Math.cos(a) * r, z = Math.sin(a) * r * .85, s = 2 + rnd() * 1.5;
-  if (noiseAt(x, z) < .46 || blocked(x, z) || [0, 1, 2, 3, 4, 5, 6, 7].some(k => nearAt(x + Math.cos(k * .785) * (s + 1.6), z + Math.sin(k * .785) * (s + 1.6)) > .5) || trees.some(t => Math.hypot(t.x - x, t.z - z) < (t.s + s) * 1.08)) continue;
+  if (noiseAt(x, z) < .4 || blocked(x, z) || [0, 1, 2, 3, 4, 5, 6, 7].some(k => nearAt(x + Math.cos(k * .785) * (s + 1.6), z + Math.sin(k * .785) * (s + 1.6)) > .5) || trees.some(t => Math.hypot(t.x - x, t.z - z) < (t.s + s) * 1.08)) continue;
   trees.push({ x, z, s, h: 1.7 + rnd() * 1.3, d: rnd() * .6 + r / 200 });
 }
+for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283, r = drive.r - 5.3; trees.push({ x: drive.x + Math.cos(a) * r, z: drive.z + Math.sin(a) * r, s: .95 + rnd() * .3, h: 0, d: .5 + i * .02 }); }   // кусты на островке
+for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const [x, z] = toWorld([DOOR + s * (9 + i * 2.1), O.z1 + 2.6]); trees.push({ x, z, s: .95 + rnd() * .25, h: 0, d: .4 + i * .03 }); }
 function noiseAt(x, z) { return .5 + .5 * Math.sin(x * .061 + 1.7) * Math.cos(z * .073 - .6) + .12 * Math.sin(x * .2 + z * .17); }
 const instanced = (g, m, n) => { const o = new THREE.InstancedMesh(plain(g), m, n); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; extras.add(o); return o; };
 const crownGeo = mergeVertices(new THREE.IcosahedronGeometry(1, 3).deleteAttribute('uv').deleteAttribute('normal'), 1e-3);  // слегка неровный шар, как из бумажной массы
@@ -425,14 +421,20 @@ const crownGeo = mergeVertices(new THREE.IcosahedronGeometry(1, 3).deleteAttribu
 const crowns = instanced(crownGeo, model(3, { color: '#eef0e9' }), trees.length);
 const trunks = instanced(new THREE.CylinderGeometry(.26, .34, 1, 7).translate(0, .5, 0), model(3, { color: '#b99f78' }), trees.length);
 const folk = [];
-for (let i = 0; i < 1500 && folk.length < 46; i++) {
-  const c = [[4, 40, 11], [13, 57, 8], [-34, 58, 16], [40, 62, 16], [52, 8, 22], [-46, 8, 22], [8, -52, 20], [30, 42, 9]][i % 8], x = c[0] + (rnd() - .5) * 2 * c[2], z = c[1] + (rnd() - .5) * 2 * c[2];
-  if (nearAt(x, z) > .3 || Math.abs(z) > 76 || trees.some(t => Math.hypot(t.x - x, t.z - z) < 2) || Math.abs(Math.hypot(x - drive.x, z - drive.z) - drive.r) < 3) continue;
+for (let i = 0; i < 1500 && folk.length < 40; i++) {
+  const c = [[DOOR, 50, 8, 4], [DOOR, 52, 14, 8], [31, 24, 4, 18], [28, 46, 8, 5], [-36, 20, 7, 26], [40, -30, 10, 16], [-6, -58, 22, 5], [20, 30, 5, 18]][i % 8], [x, z] = toWorld([c[0] + (rnd() - .5) * 2 * c[2], c[1] + (rnd() - .5) * 2 * c[3]]);
+  if (nearAt(x, z) > .3 || Math.abs(z) > 74 || Math.abs(x) > 92 || trees.some(t => Math.hypot(t.x - x, t.z - z) < t.s + .4) || Math.abs(Math.hypot(x - drive.x, z - drive.z) - drive.r) < 3 || paved(x, z, .5)) continue;
   folk.push({ x, z, s: 1.05 + rnd() * .2, d: rnd() * .7 });
 }
 const bodies = instanced(new THREE.CylinderGeometry(.2, .36, 1.5, 8).translate(0, .75, 0), model(3, { color: '#4b5553' }), folk.length);
 const heads = instanced(new THREE.IcosahedronGeometry(.24, 1).translate(0, 1.72, 0), model(3, { color: '#4b5553' }), folk.length);
-const cars = [[-.5], [.35], [1.3], [2.6], [3.6]].map(([a]) => ({ x: drive.x + Math.cos(a) * drive.r, z: drive.z + Math.sin(a) * drive.r, a: -a + Math.PI / 2 })).concat([[62, 72.5], [68, 72.5], [71, 72.5], [77, 72.5], [83, 72.5], [59, 72.5]].map(([x, z]) => ({ x, z, a: Math.PI / 2 })));
+const cars = [-.6, .5, 2.7].map(a => ({ x: drive.x + Math.cos(a) * drive.r, z: drive.z + Math.sin(a) * drive.r, a: -a + Math.PI / 2 })).concat([0, 1, 3, 4].map(i => { const [x, z] = toWorld([PARK.x - 2.6, PARK.z0 + PARK.step * (i + .5)]); return { x, z, a: TURN }; }));
+{ const [x, z] = toWorld([38, 27]); cars.push({ x, z, a: TURN + Math.PI / 2 }); }
+const lorry = new THREE.Group(); {                                        // грузовик у ворот цеха
+  const g = new Build(); g.block(-6.4, -1.3, 4.6, 1.3, 1.05, 4, 1); g.block(-6.2, -1, 7.4, 1, .55, 1.05, .62); g.block(5, -1.2, 7.5, 1.2, .8, 3.3, .93); g.block(6.9, -1.05, 7.56, 1.05, 2, 2.95, GLASS);
+  for (const x of [-5.4, -4.1, -2.8, 3.6, 6.5]) for (const s of [-1, 1]) g.block(x - .48, s * 1.12 - .16, x + .48, s * 1.12 + .16, 0, .96, .4);
+  const [x, z] = toWorld([HA.x1 + 8.4, HA.z1 - 5.5]); lorry.add(mesh(g.done(), matBuild)); lorry.position.set(x, 0, z); lorry.rotation.y = TURN; extras.add(lorry);
+}
 const carLow = instanced(new THREE.BoxGeometry(4.4, .85, 1.85).translate(0, .65, 0), model(3, { color: '#f4f3ef' }), cars.length);
 const carTop = instanced(new THREE.BoxGeometry(2.3, .62, 1.6).translate(-.15, 1.36, 0), model(3, { color: '#9aa5a4' }), cars.length);
 const M4 = new THREE.Matrix4(), Qn = new THREE.Quaternion(), Up = new THREE.Vector3(0, 1, 0), V1 = new THREE.Vector3(), V2 = new THREE.Vector3();
@@ -443,6 +445,7 @@ function setExtras(e) {                                                   // 0 �
   trees.forEach((t, i) => { const k = settle(span(e * 1.7, t.d, .6)); place(crowns, i, t.x, t.h + t.s * .8 * k, t.z, t.s * k, t.s * k * 1.06, t.s * k); place(trunks, i, t.x, 0, t.z, k, t.h * k, k); });
   folk.forEach((f, i) => { const k = settle(span(e * 1.7, f.d + .3, .5)); place(bodies, i, f.x, 0, f.z, f.s * k, f.s * k, f.s * k); place(heads, i, f.x, 0, f.z, f.s * k, f.s * k, f.s * k); });
   cars.forEach((c, i) => { const y = (1 - out3(span(e * 1.7, .3 + i * .07, .5))) * 8, k = e * 1.7 > .3 + i * .07 ? 1 : 0; place(carLow, i, c.x, y, c.z, k, k, k, c.a); place(carTop, i, c.x, y, c.z, k, k, k, c.a); });
+  { const k = span(e * 1.7, .5, .6); lorry.visible = k > 0; const [x, z] = toWorld([HA.x1 + 8.4 + (1 - out3(k)) * 5, HA.z1 - 5.5]); lorry.position.set(x, (1 - out3(k)) * 8, z); }
   for (const o of [crowns, trunks, bodies, heads, carLow, carTop]) o.instanceMatrix.needsUpdate = true;
 }
 
@@ -450,45 +453,54 @@ function setExtras(e) {                                                   // 0 �
 const wash = [], ink = [];                                                            // [ax,az,bx,bz,t0,t1,w]
 const line = (a, b, t0, t1, w) => ink.push([a[0], a[1], b[0], b[1], t0, t1, w]);
 const poly = (pts, t0, dur, w) => { const L = pts.slice(1).reduce((s, p, i) => s + dist(p, pts[i]), 0); let s = 0; for (let i = 1; i < pts.length; i++) { const d = dist(pts[i], pts[i - 1]); line(pts[i - 1], pts[i], t0 + s / L * dur, t0 + (s + d) / L * dur, w); s += d; } };
+const ring = (x, z, r) => Array.from({ length: 19 }, (_, i) => [x + Math.cos(i / 9 * Math.PI) * r, z + Math.sin(i / 9 * Math.PI) * r]);
 let penPath;
 {
   const X = PAPER.x - 4, Z = PAPER.z - 4;
   poly([[-X, -Z], [X, -Z], [X, Z], [-X, Z], [-X, -Z]], 0, 1.1, .22);
   // наружный контур одной непрерывной линией
-  const segs = []; for (const p of parts) p.wall.forEach((w, i) => { if (isWall(p, i, 0)) segs.push({ p, i, a: toWorld(p.pts[i]), b: toWorld(p.pts[(i + 1) % p.pts.length]) }); });
-  const chain = [segs.shift()]; while (segs.length) { const e = chain[chain.length - 1].b; let k = 0, best = 1e9; segs.forEach((s, i) => { const d = dist(s.a, e); if (d < best) { best = d; k = i; } }); chain.push(segs.splice(k, 1)[0]); }
-  const total = chain.reduce((s, c) => s + dist(c.a, c.b), 0), T0 = .6, T = 3.2; let s = 0; penPath = [];
-  for (const c of chain) {
-    const L = dist(c.a, c.b), t0 = T0 + s / total * T, t1 = T0 + (s + L) / total * T; s += L; penPath.push([t0, t1, c.a, c.b]);
-    const { n, bw } = bays(L), d = [(c.b[0] - c.a[0]) / L, (c.b[1] - c.a[1]) / L], m = [-d[1], d[0]], when = x => lerp(t0, t1, clamp(x / L));
-    const run = (x0, x1, off, w) => line(add(add(c.a, d, x0), m, off), add(add(c.a, d, x1), m, off), when(x0), Math.max(when(x1), when(x0) + .02), w);
-    let from = .5;                                                             // простенки сплошные, окна двумя тонкими линиями
-    for (let k = 0; k < n; k++) { const x = .7 + bw * k, u = x + bw * .17, v = x + bw * .83; run(from, u - .3, .4, .95); run(u, v, .02, .1); run(u, v, .78, .1); from = v + .3; }
-    run(from, L - .5, .4, .95);
+  const [front, left, right] = officeWalls(0), H3 = [0, 1, 2].map(hallWalls), step14 = wallOf([HA.x1, HA.z1], [O.x1, HA.z1], [0, 0], []);
+  const chain = [front, left, ...H3.map(w => w[0]), H3[2][2], ...H3.map(w => w[1]).reverse(), step14, right];
+  const total = chain.reduce((s, w) => s + w.L, 0), T0 = .6, T = 3.2; let s = 0; penPath = [];
+  for (const w of chain) {
+    const t0 = T0 + s / total * T, t1 = T0 + (s + w.L) / total * T; s += w.L; penPath.push([t0, t1, toWorld(w.P), toWorld(w.Q)]);
+    const when = x => lerp(t0, t1, clamp(x / w.L)), run = (x0, x1, off, lw) => line(toWorld(along(w, x0, -off)), toWorld(along(w, x1, -off)), when(x0), Math.max(when(x1), when(x0) + .02), lw);
+    let from = w.trim[0] ? .4 : 0;                                              // простенки сплошные, окна двумя тонкими линиями, ворота пунктиром
+    for (const q of [...w.open].sort((a, b) => a.x0 - b.x0)) {
+      if (w.open.some(g => g.gate && g !== q && g.x0 < q.x1 && g.x1 > q.x0 && !q.gate)) continue;
+      if (q.x0 - .2 > from) run(from, q.x0 - .2, .35, .85);
+      if (q.gate) for (let x = q.x0; x < q.x1 - .3; x += 1.1) run(x, x + .6, .35, .22); else { run(q.x0 - .2, q.x1 + .2, .02, .2); run(q.x0 - .2, q.x1 + .2, .5, .2); }
+      from = q.x1 + .2;
+    }
+    if (w.L - .2 > from) run(from, w.L - (w.trim[1] ? .4 : 0), .35, .85);
   }
-  // перегородки: от центра к концам крыльев
-  for (const p of parts) rooms(p, (a, b, w = .3) => { const A = toWorld(a), B = toWorld(b), t = 3.5 + Math.hypot(...A) / 90 * 1.9; line(A, B, t, t + .3, w); });
-  // оси
-  for (const p of parts) if (p.id !== 'core') { const a = toWorld(mix2(p.a0, p.b0, .5)), b = toWorld(mix2(p.a1, p.b1, .5)), L = dist(a, b); for (let k = 0; k < L; k += 4) line(mix2(a, b, k / L), mix2(a, b, Math.min(1, (k + 2.4) / L)), .5 + p.step * .3, 1 + p.step * .3, .11); }
-  // лестницы в центральном корпусе
-  for (const [side, z0, z1] of [[-1, -11.5, -5], [1, -1, 6]]) {
-    for (let x = 4.4; x < 9.2; x += .7) line(toWorld([side * x, z0 + .5]), toWorld([side * x, z1 - .5]), 4.2 + x * .04, 4.4 + x * .04, .1);
-    line(toWorld([side * 4.4, (z0 + z1) / 2]), toWorld([side * 9.2, (z0 + z1) / 2]), 4.3, 4.6, .2);
-  }
-  // найденные комнаты: лёгкая заливка
-  for (const p of parts) {
-    const add4 = q => { const w = q.map(toWorld), t = 3.75 + Math.hypot((w[0][0] + w[2][0]) / 2, (w[0][1] + w[2][1]) / 2) / 90 * 2; wash.push([w, t]); };
-    if (p.id === 'core') { for (const [side, zs] of CORE_ROOMS) for (let k = 1; k < zs.length; k++) add4([[side * 2.4, zs[k - 1]], [side * 9.2, zs[k - 1]], [side * 9.2, zs[k]], [side * 2.4, zs[k]]]); continue; }
-    const L = dist(mix2(p.a0, p.b0, .5), mix2(p.a1, p.b1, .5)), n = Math.max(2, Math.round(L / 6.4)), at = (t, s) => mix2(mix2(p.a0, p.a1, t), mix2(p.b0, p.b1, t), s);
-    for (let k = 0; k < n; k++) for (const [u, v] of [[.05, .41], [.59, .95]]) { const q = [at(k / n, u), at((k + 1) / n, u), at((k + 1) / n, v), at(k / n, v)]; if (!q.some(c => inCore(c, -.3))) add4(q); }
-  }
-  // подъезд, стоянка, деревья
+  // стена между офисом и цехом, перегородки, двери: от входа в глубину
+  const at = p => 3.5 + dist(p, [DOOR, O.z1]) / 96 * 1.9, inner = (a, b, w = .3) => { const t = at(mix2(a, b, .5)); line(toWorld(a), toWorld(b), t, t + .3, w); };
+  inner([O.x0 + .4, HA.z1 - .35], [O.x1, HA.z1 - .35], .85); partitions((a, b) => inner(a, b));
+  for (const [h, u, v] of DOORS) { const t = at(h) + .15, R = 1.35; line(toWorld(h), toWorld(add(h, u, R)), t, t + .2, .14); poly(Array.from({ length: 6 }, (_, i) => { const a = i / 5 * Math.PI / 2; return toWorld(add(add(h, u, Math.cos(a) * R), v, Math.sin(a) * R)); }), t + .1, .25, .1); }
+  for (let x = CORE.cut[0] + .8; x < CORE.cut[1] - .5; x += .7) line(toWorld([x, CORE.z0 + .6]), toWorld([x, CORE.z1 - 2.2]), 4.2, 4.5, .1);                       // лестница
+  { const A = ATRIUM, q = [[A.x0, A.z0], [A.x1, A.z0], [A.x1, A.z1], [A.x0, A.z1], [A.x0, A.z0]].map(toWorld); poly(q, 4.1, .5, .16); line(q[0], q[2], 4.5, 4.7, .1); line(q[1], q[3], 4.5, 4.7, .1); }
+  // цех: колонны, оси с кружками, оборудование
+  const dash = (a, b, t, w = .11) => { const L = dist(a, b); for (let k = 0; k < L; k += 4) line(toWorld(mix2(a, b, k / L)), toWorld(mix2(a, b, Math.min(1, (k + 2.6) / L))), t + k / L * .5, t + k / L * .5 + .1, w); };
+  const axes = ink.length;
+  for (const z of GRID.z) { dash([HA.x0 - 4, z], [HA.x1, z], 1.4 - z * .02); const [x, y] = toWorld([HA.x0 - 5.5, z]); poly(ring(x, y, 2), 1.3 - z * .02, .4, .16); }
+  for (const x of [HA.x0 + .9, ...GRID.x, HA.x1 - .9]) { dash([x, HA.z0 - 4], [x, HA.z1], 1.6 + x * .01); const [a, b] = toWorld([x, HA.z0 - 5.5]); poly(ring(a, b, 2), 1.5 + x * .01, .4, .16); }
+  ink.slice(axes).forEach(l => l[7] = 1);
+  for (const z of GRID.z) for (const x of [HA.x0 + .9, ...GRID.x, HA.x1 - .9]) inner([x - .1, z], [x + .1, z], .95);
+  for (const [a, b, c, d] of MACHINES) { const t = at([a, b]); poly([[a, b], [c, b], [c, d], [a, d], [a, b]].map(toWorld), t, .4, .14); }
+  // найденные помещения: лёгкая заливка
+  for (const [x0, z0, x1, z1] of ROOMS) wash.push([[[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(toWorld), at([(x0 + x1) / 2, (z0 + z1) / 2]) + .25]);
+  for (const b of blocks()) if (b.wing === 'hall') wash.push([b.poly.map(toWorld), at(mix2(b.poly[0], b.poly[2], .5)) + .25]);
+  // подъезд, двор с воротами, стоянка, деревья
   const arc = (x, z, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [x + Math.cos(a) * r, z + Math.sin(a) * r]; });
-  poly(arc(drive.x, drive.z, drive.r + 3.2, Math.PI / 2 + .24, Math.PI * 2.5 - .24, 40), 4.4, 1.2, .2); poly(arc(drive.x, drive.z, drive.r - 3.2, 0, Math.PI * 2, 32), 4.6, 1, .2);
-  for (const s of [-1, 1]) line([drive.x + s * 3.6, drive.z + 14.7], [drive.x + s * 3.6, Z], 5.4, 5.7, .2);
-  for (let x = 57.5; x <= 90; x += 3) line([x, Z], [x, Z - 6.5], 5 + (x - 57) * .02, 5.3 + (x - 57) * .02, .16);
+  poly(arc(drive.x, drive.z, drive.r + 3.2, Math.PI / 2 + .29, Math.PI * 2.5 - .29, 40), 4.4, 1.2, .2); poly(arc(drive.x, drive.z, drive.r - 3.2, 0, Math.PI * 2, 32), 4.6, 1, .2);
+  for (const s of [-1, 1]) line([drive.x + s * 3.6, drive.z + 12.05], [drive.x + s * 3.6, Z], 5.4, 5.7, .2);
+  const toEdge = (x, z0) => { let z = z0; while (toWorld([x, z])[1] < Z) z += .05; return [x, z]; }, Y = YARD;
+  poly([toEdge(Y.x1, 0), [Y.x1, Y.z0], [Y.x0, Y.z0]].map(toWorld), 4.7, 1, .2); poly([[Y.x0, Y.z1], [Y.road, Y.z1], toEdge(Y.road, 6)].map(toWorld), 5, .8, .2);
+  for (let i = 0; i <= PARK.n; i++) { const z = PARK.z0 + i * PARK.step; line(toWorld([Y.x1, z]), toWorld([PARK.x, z]), 5.1 + i * .05, 5.3 + i * .05, .16); }
+  for (let z = PARK.z0 - 8; toWorld([39.5, z + 2])[1] < Z - 2; z += 5) line(toWorld([39.5, z]), toWorld([39.5, z + 2.4]), 5.5, 5.7, .14);
   const treeFrom = ink.length;                                               // эти линии исчезают, когда деревья встают на место
-  trees.forEach((t, i) => { const u = 4.8 + i / trees.length * 1.3; poly(arc(t.x, t.z, t.s, i, i + 6.284, 14), u, .5, .15); line([t.x - .5, t.z], [t.x + .5, t.z], u, u + .2, .13); line([t.x, t.z - .5], [t.x, t.z + .5], u, u + .2, .13); });
+  trees.forEach((t, i) => { const u = 4.8 + i / trees.length * 1.2; poly(arc(t.x, t.z, t.s, i, i + 6.284, 14), u, .5, .15); if (!t.h) return; line([t.x - .5, t.z], [t.x + .5, t.z], u, u + .2, .13); line([t.x, t.z - .5], [t.x, t.z + .5], u, u + .2, .13); });
   ink.slice(treeFrom).forEach(l => l[7] = 1);
   // штамп чертежа
   const bx = X - 46, bz = -Z; poly([[bx, bz], [bx, bz + 15], [X, bz + 15]], .9, .6, .22); line([bx, bz + 8.5], [X, bz + 8.5], 1.2, 1.5, .14); ink.slice(-3).forEach(l => l[7] = 1);
@@ -542,7 +554,7 @@ const cols = MON.ru.map((_, i) => {
   const y0 = (CASE.proposed.el[i] + CASE.proposed.heat[i]) * COL.k, y1 = sum[i][0] * COL.k, h = COL.w / 2 - .06, g = COL.d / 2 - .06, P = [], q = [[-h, -g], [h, -g], [h, g], [-h, g]];
   q.forEach((a, k) => { const b = q[(k + 1) % 4]; if (k > 1) P.push(a[0], y0, a[1], a[0], y1, a[1]); P.push(a[0], y1, a[1], b[0], y1, b[1]); });
   const ghost = new LineSegments2(new LineSegmentsGeometry().setPositions(P), ghostMat()); ghost.position.set(x, 0, COL.z); ghost.visible = false; chart.add(ghost);
-  return { x, el, heat, ghost, matCap, a: 0, grow: 0, shown: '' };                  // a: 0 было, 1 стало
+  return { x, el, heat, ghost, matCap, a: 0, grow: 0, shown: '' };                  // a: 0 базовый, 1 улучшенный
 });
 function ghostMat() { return ghostMat.m ||= new LineMaterial({ color: '#00887a', linewidth: 2 }); }
 // наклонная планка с подписями
@@ -550,12 +562,14 @@ const RAIL = { w: COL.step * 12 + 3, h: 10.5 }, railCanvas = document.createElem
 const railCtx = railCanvas.getContext('2d', { willReadFrequently: true }), railTex = new THREE.CanvasTexture(railCanvas); railTex.colorSpace = THREE.SRGBColorSpace; railTex.anisotropy = 8;
 const railMat = model(9, { color: '#fff', map: railTex }), white = model(9, { color: '#f6f5f2' });
 const rail = mesh(plain(new THREE.BoxGeometry(RAIL.w, RAIL.h, .8).translate(0, RAIL.h / 2, 0)), [white, white, white, white, railMat, white]); chart.add(rail);
-const mln1 = n => mln(n).split('\u00a0')[0];                                  // «11,3»: единица написана в пояснении к цветам
 let railState = '', railAt = 0;
 function drawRail(now) {                                                   // перерисовка не чаще 12 раз в секунду
-  const s = lang + cols.map(c => c.shown).join('|'); if (s === railState || (!now && performance.now() - railAt < 80)) return; railState = s; railAt = performance.now();
+  const s = lang + cols.map(c => c.shown + (c.grow > .3)).join('|'); if (s === railState || (!now && performance.now() - railAt < 80)) return; railState = s; railAt = performance.now();
   const c = railCtx, W = railCanvas.width, H = railCanvas.height, k = W / RAIL.w; c.fillStyle = '#f6f5f2'; c.fillRect(0, 0, W, H); c.textAlign = 'center';
-  cols.forEach((o, i) => { const x = W / 2 + o.x * k; c.fillStyle = '#55615e'; c.font = "500 58px 'Golos Text'"; c.fillText(MON[lang][i], x, 62); c.fillStyle = o.a > .5 ? '#00695e' : '#17211f'; c.font = "650 82px 'Golos Text'"; c.fillText(o.shown, x, 145); });
+  cols.forEach((o, i) => {                                                // число есть только у улучшенного варианта; без числа название месяца крупнее и посередине
+    const x = W / 2 + o.x * k; c.fillStyle = o.shown || o.grow <= .3 ? '#55615e' : '#17211f'; c.font = `500 ${o.shown ? 58 : 72}px 'Golos Text'`; c.fillText(MON[lang][i], x, o.shown ? 62 : 106);
+    if (o.shown) { c.fillStyle = '#00695e'; c.font = "650 82px 'Golos Text'"; c.fillText(o.shown, x, 145); }
+  });
   railTex.needsUpdate = true;
 }
 
@@ -568,15 +582,14 @@ controls.addEventListener('start', () => {
   touched = true; if (!auto) return;
   auto = false; putCam(rig, cam.az, cam.el, cam.d, cam.y); controls.target.set(0, cam.y, 0); rigD = cam.d; controls.minDistance = rigD * .42; controls.maxDistance = rigD * 1.12;
 });
-const rad = Math.PI / 180;
+const rad = Math.PI / 180, GAP = 11;                                       // GAP: насколько расходятся этажи
 const box = (x, z, y0, y1, zc = 0) => [[-x, y0, zc - z], [x, y0, zc - z], [x, y0, zc + z], [-x, y0, zc + z], [-x, y1, zc - z], [x, y1, zc - z], [x, y1, zc + z], [-x, y1, zc + z]];
-const body3 = outline.flatMap(o => o.poly.flatMap(q => [[q[0], 0, q[1]], [q[0], o.p.height + 2, q[1]]]));
 const tableBox = box(PLINTH.x, PLINTH.z, GROUND, 0), trayBox = box(TRAY.x, TRAY.len / 2, GROUND, 8, TRAY.z0 + TRAY.len / 2);
 const SHOTS = {                                                             // кадр каждого шага
-  '-1': { az: 15, el: 31, y: 4, pts: tableBox, pad: 1, swing: 7 },
+  '-1': { az: 9, el: 33, y: 4, pts: tableBox, pad: 1, swing: 7 },
   0: { az: -6, el: 54, y: 0, pts: tableBox, pad: 1, swing: 5 },
-  1: { az: -17, el: 33, y: 0, pts: tableBox.concat(outline.flatMap(o => o.poly.map(q => [q[0], o.p.floors * 14 + 4, q[1]]))), pad: 1.03, swing: 9 },
-  '1b': { az: -13, el: 29, y: 4, pts: tableBox, pad: 1, swing: 7 },                // этажи сомкнулись: камера ближе
+  1: { az: -9, el: 35, y: 0, pts: tableBox.concat(outline.flatMap((o, i) => o.poly.map(q => [q[0], o.h + (2.1 - .1 * i) * GAP * S + 2, q[1]]))), pad: 1.03, swing: 9 },
+  '1b': { az: -7, el: 32, y: 4, pts: tableBox, pad: 1, swing: 7 },                // этажи сомкнулись: камера ближе
   2: { az: 9, el: 33, y: 0, pts: tableBox.concat(trayBox), pad: 1, swing: 6 },
   3: { az: -7, el: 33, y: 0, pts: tableBox.concat(trayBox), pad: 1, swing: 6 },
 };
@@ -618,7 +631,8 @@ function moveCamera(dt) {
   cam.az = camFrom.az + da * k + swing; cam.el = lerp(camFrom.el, s.el * rad, k); cam.d = lerp(camFrom.d, s.d, k); cam.y = lerp(camFrom.y, s.y, k); const [ox, oy] = centre(s, s.az * rad + swing, s.el * rad, s.d); cam.ox = lerp(camFrom.ox, ox, k); cam.oy = lerp(camFrom.oy, oy, k);
   putCam(camera, cam.az, cam.el, cam.d, cam.y); applyOffset();
 }
-function applyOffset() { camera.setViewOffset(W, H, -cam.ox, -cam.oy, W, H); }
+function applyOffset() { scene.fog.near = Math.max(700, cam.d + 160); scene.fog.far = scene.fog.near + 800;      // на узком экране камера дальше, макет не должен уходить в дымку
+  camera.setViewOffset(W, H, -cam.ox, -cam.oy, W, H); }
 
 /* ------------------------------------------------------------------ свет */
 const HOME = { az: -52 * rad, el: 41 * rad }, inv = new THREE.Matrix4();
@@ -654,7 +668,7 @@ const STEPS = [
   { name: { ru: 'Модель', kk: 'Модель' }, dur: 9.2,
     lead: { ru: 'По чертежу ИИ собирает объёмную модель здания, этаж за этажом.', kk: 'ЖИ сызба бойынша ғимараттың үшөлшемді моделін қабат-қабат етіп құрастырады.' },
     todo: [[METHOD[0], 0, .38], [{ ru: 'Ставит окна и крыши', kk: 'Терезелер мен шатырларды орнатады' }, .38, .56], [{ ...METHOD[1], kk: 'Жүктемелер мен қабырғалардың қасиеттерін енгізеді' }, .56, 1]] },
-  { name: { ru: 'Расчёт года', kk: 'Жылдық есеп' }, dur: 9.6,
+  { name: { ru: 'Расчёт года', kk: 'Жылдық есептеу' }, dur: 9.6,
     lead: { ru: 'ИИ считает, во что обходятся электричество и тепло за год.', kk: 'ЖИ он екі айды есептеп, электр энергиясы мен жылуға қанша ақша кететінін көрсетеді.' },
     todo: [[METHOD[2], .02, .16], [{ ...METHOD[3], kk: 'Инженерлік жүйелердің жұмыс режимін белгілейді' }, .1, .24], [METHOD[4], .16, 1]] },
   { name: { ru: 'Решение', kk: 'Шешім' }, dur: 9,
@@ -666,25 +680,23 @@ const TXT = {
   title: { ru: 'Энергорасчёт здания с\u00a0помощью ИИ', kk: 'Ғимараттың энергия тұтынуын ЖИ\u00a0есептейді' },
   lead: { ru: 'ИИ строит модель по чертежу, считает расходы за год и находит, где сэкономить.', kk: 'ЖИ сызба бойынша модель құрады, бір жылдық шығынды есептейді және қай жерде үнемдеуге болатынын табады.' },
   step: { ru: 'Шаг: ', kk: 'Қадам: ' },
-  begin: { ru: 'Начать', kk: 'Бастау' }, next: { ru: 'Дальше', kk: 'Әрі қарай' }, after: { ru: 'Как стало', kk: 'Кейін' }, before: { ru: 'Как было', kk: 'Бұрын' },
-  year: { ru: 'Расходы за весь год', kk: 'Бір жылдық шығын' }, soFar: { ru: 'Расходы с начала года', kk: 'Жыл басынан бергі шығын' },
-  plan: { ru: 'План этажа', kk: 'Қабат жоспары' }, institute: { ru: 'Институт КБТУ', kk: 'ҚБТУ институты' },
+  begin: { ru: 'Начать', kk: 'Бастау' }, next: { ru: 'Дальше', kk: 'Әрі қарай' }, after: { ru: 'Улучшенный', kk: 'Жақсартылған' }, before: { ru: 'Базовый вариант', kk: 'Базалық нұсқа' },
+  year: { ru: 'Расходы за весь год', kk: 'Бір жылдық шығын' }, month: { ru: 'Месяц', kk: 'Ай' },
+  plan: { ru: 'План этажа', kk: 'Қабат жоспары' }, plant: { ru: 'Завод Wilo', kk: 'Wilo зауыты' },
 };
 const MONTH0 = 1.5, MONTH = .56, WAVE = [1.6, 3.4];
-const cum = [0]; sum.forEach(s => cum.push(cum[cum.length - 1] + s[0]));
-let wipe = 1, wipeUser = false, wipeGoal = null;                                               // 1: везде «было», 0: везде «стало»
+let wipe = 1, wipeUser = false, wipeGoal = null;                                               // 1: везде базовый вариант, 0: везде улучшенный
 let step = -1, time = 0, playing = false, rate = 1, waited = 0, dirty = true, queued = null;
 
 function pose(s, t) {                                                          // состояние макета в любой момент рассказа
   // здание
   const down = s === 0 ? inOut(span(t, 0, 1.2)) : 0, a = s === 1 ? t : 99;
-  building.visible = down < 1; building.scale.y = Math.max(1 - down, .001);
-  const lift = s === 1 ? inOut5(span(t, 5.1, 1.1)) * (1 - inOut5(span(t, 7.1, 1.2))) : 0, GAP = 13;
+  building.visible = down < 1; building.scale.set(S, S * Math.max(1 - down, .001), S);
+  const lift = s === 1 ? inOut5(span(t, 5.1, 1.1)) * (1 - inOut5(span(t, 7.1, 1.2))) : 0;
   for (const u of units) {
-    const st = unitStart(u.roof ? u.p.floors : u.f, u.p.step), k = u.roof ? span(a, st + .15, .75) : span(a, st, .8);
-    u.m.visible = k > 0;
-    if (u.roof) u.m.position.y = u.f * FLOOR_H + (1 - settle(k)) * 16 + lift * GAP * u.f;
-    else { u.m.scale.y = Math.max(settle(k), .001); u.m.position.y = u.f * FLOOR_H + lift * GAP * u.f; }
+    const k = span(a, u.t, u.drop ? .75 : .85); u.m.visible = k > 0;
+    if (!u.drop) u.m.scale.y = Math.max(settle(k), .001);
+    u.m.position.y = u.y + lift * GAP * u.lift + (u.drop ? (1 - settle(k)) * 16 : 0);
   }
   U.uWin.value = a; U.uLift.value = lift * GAP;
   U.uBuilt.value = s === 0 ? 1 - down : s === 1 ? inOut(span(t, .3, 3.2)) * (1 - .55 * lift) : 1;
@@ -705,7 +717,7 @@ function pose(s, t) {                                                          /
   cols.forEach((c, i) => c.grow = s === 2 ? settle(span(t, MONTH0 + i * MONTH, .85)) : s > 2 ? 1 : 0);
   // тепло следует за расходами на отопление по месяцам
   const hb = CASE.base.heat, hp = CASE.proposed.heat, q = clamp(m - .5, 0, 11), i0 = Math.floor(q), i1 = Math.min(11, i0 + 1), top = hb[0], on = s === 2 ? inOut(span(t, MONTH0 - .4, .9)) : s > 2 ? 1 : 0;
-  U.uHeat.value.set(lerp(hb[i0], hb[i1], q - i0) / top * on, lerp(hp[i0], hp[i1], q - i0) / top * on * .62);
+  U.uHeat.value.set(lerp(hb[i0], hb[i1], q - i0) / top * on, lerp(hp[i0], hp[i1], q - i0) / top * on * .9);
   // солнце: за год проходит справа налево, летом выше
   if (s === 2 && t > 0 && t < STEPS[2].dur && frameNo % 2) { /* свет и тень обновляются через кадр, вместе */ }
   else if (s === 2) {
@@ -730,8 +742,8 @@ function runColumns(dt, instant) {                                             /
     c.goal = goal; const before = c.a;
     c.a = instant ? goal : Math.abs(goal - c.a) < .002 ? goal : lerp(c.a, goal, 1 - Math.exp(-dt * 6.5)); if (c.a !== before) moving = true;
     const e = lerp(CASE.base.el[i], CASE.proposed.el[i], c.a) * COL.k * c.grow, h = lerp(CASE.base.heat[i], CASE.proposed.heat[i], c.a) * COL.k * c.grow;
-    c.el.visible = c.heat.visible = c.grow > .001; c.el.scale.y = Math.max(e, .001); c.heat.position.y = e; c.heat.scale.y = Math.max(h, .001); c.matCap.color.lerpColors(CAP[0], CAP[1], clamp(h / COL.k / (200 * RATE))); c.ghost.visible = c.a > .02 && step === 3;
-    c.shown = c.grow > .3 ? mln1(sum[i][c.a > .5 ? 1 : 0] * 1e3) : '';                 // подписи всегда из расчёта, без промежуточных чисел
+    c.el.visible = c.heat.visible = c.grow > .001; c.el.scale.y = Math.max(e, .001); c.heat.position.y = e; c.heat.scale.y = Math.max(h, .001); c.matCap.color.lerpColors(CAP[0], CAP[1], clamp(h / COL.k / 150)); c.ghost.visible = c.a > .02 && step === 3;
+    c.shown = c.grow > .3 && c.a > .5 ? fmt(sum[i][1]) : '';                    // тысячи тенге; у базового варианта месячных чисел в источнике нет, поэтому их не пишем
   }
   U.uCols.value = cols.reduce((s, c) => s + clamp(c.grow), 0) / 12;
   drawRail(instant); return moving;
@@ -750,7 +762,7 @@ function fillPage() {                                                          /
 }
 function drawStamp() {                                                         // подпись в штампе чертежа
   const old = stamp.material.map;
-  stamp.material.map = tex(1408, 448, (x, w, h) => { x.fillStyle = '#26302e'; x.font = "600 104px 'Golos Text'"; x.fillText(tr(TXT.institute), 40, 150); x.font = "400 88px 'Golos Text'"; x.fillText(tr(TXT.plan), 40, 370); });
+  stamp.material.map = tex(1408, 448, (x, w, h) => { x.fillStyle = '#26302e'; x.font = "600 104px 'Golos Text'"; x.fillText(tr(TXT.plant), 40, 150); x.font = "400 88px 'Golos Text'"; x.fillText(tr(TXT.plan), 40, 370); });
   stamp.material.needsUpdate = !old; old?.dispose();
 }
 function fillText() {
@@ -760,7 +772,7 @@ function fillText() {
   $('todo').innerHTML = s ? s.todo.map(o => `<li><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11"/><circle class="arc" cx="14" cy="14" r="11"/><path class="tick" d="M9 14.4l3.6 3.6 6.6-7.4"/></svg><span>${tr(o[0])}</span></li>`).join('') : '';
   ui.items = [...$('todo').children].map(li => ({ li, arc: li.querySelector('.arc') }));
   STEPS.forEach((q, i) => i === step ? q.btn.setAttribute('aria-current', 'step') : q.btn.removeAttribute('aria-current'));
-  $('year').hidden = step !== 2; $('key').classList.toggle('off', step < 2); $('back').disabled = step < 0;
+  $('year').hidden = step !== 2; $('key').classList.toggle('off', step < 2); $('unit').hidden = step < 3; $('back').disabled = step < 0;
 }
 const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
 function drawUi() {
@@ -770,14 +782,14 @@ function drawUi() {
   if (!s) { $('result').classList.add('off'); $('work').classList.remove('off'); $('wipe').classList.add('off'); return; }
   ui.items.forEach((o, i) => { const k = span(p, s.todo[i][1], s.todo[i][2] - s.todo[i][1]); o.li.classList.toggle('now', k > 0 && k < 1); o.li.classList.toggle('done', k >= 1); o.arc.style.strokeDashoffset = 69 * (1 - k); });
   if (step === 2) {
-    const m = clamp((time - MONTH0) / MONTH, 0, 12), i = Math.floor(m), money = lerp(cum[i], cum[Math.min(12, i + 1)], m - i) / cum[12] * CASE.base.total;
-    setText($('yearCap'), m >= 12 ? tr(TXT.year) : tr(TXT.soFar) + (m > 0 ? ', ' + MONTHS[lang][i].toLowerCase() : '')); setText($('yearSum'), mln(money));
+    const m = clamp(Math.floor((time - MONTH0) / MONTH), 0, 12), all = MONTH0 + MONTH * 12;     // по ходу года название месяца, в конце сумма за год
+    setText($('yearCap'), tr(m < 12 ? TXT.month : TXT.year)); setText($('yearSum'), m < 12 ? MONTHS[lang][m] : mln(CASE.base.total * lerp(.6, 1, out3(span(time, all, .7)))));
   }
   const res = step === 3 && time > 6.4; $('result').classList.toggle('off', !res); $('work').classList.toggle('off', res);
   if (res) setText($('big'), mln(SAVING * out3(span(time, 6.4, 1.1))));
   $('wipe').classList.toggle('off', !(step === 3 && time > 1.2));
   const x = wipeX(); $('wipe').style.transform = `translateX(${x.toFixed(1)}px)`; $('wipe').setAttribute('aria-valuenow', Math.round(100 - wipe * 100));
-  $('wipe').firstElementChild.style.opacity = x < 130 || (W >= 1000 && wipe < .02) ? 0 : 1; $('wipe').lastElementChild.style.opacity = x > W - 110 ? 0 : 1;
+  const [l, r] = [$('wipe').firstElementChild, $('wipe').lastElementChild]; l.style.opacity = x < l.offsetWidth + 54 || (W >= 1000 && wipe < .02) ? 0 : 1; r.style.opacity = x > W - r.offsetWidth - 54 ? 0 : 1;
 }
 
 /* ------------------------------------------------------------------ управление рассказом */
@@ -811,7 +823,7 @@ $('wipe').addEventListener('pointermove', e => { if ($('wipe').hasPointerCapture
 let quality = 1;
 function resize() {
   W = innerWidth; H = innerHeight; const stacked = W < 1000, small = H <= 860;
-  if (stacked) Object.assign(region, { x: 30, y: 96, w: W - 60, h: H - 530 });
+  if (stacked) Object.assign(region, W <= 640 ? { x: 24, y: 138, w: W - 48, h: H - 572 } : { x: 30, y: 96, w: W - 60, h: H - 530 });
   else if (small) Object.assign(region, { x: 410, y: 70, w: W - 410 - 36, h: H - 70 - 160 });
   else { const k = clamp(W / 1920, .7, 1.6); Object.assign(region, { x: 584, y: 92, w: W - 584 - 56 * k, h: H - 92 - 172 }); }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, Math.sqrt(3.8e6 / (W * H))) * quality); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
@@ -828,7 +840,7 @@ let last = 0, slow = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (document.hidden) { last = now; return; }
   const raw = now - last, dt = Math.min(raw / 1000, .05); last = now;
-  slow = lerp(slow, raw, .02); if (slow > 24 && quality > .86 && now > 6000 && !window.fixedQuality) { quality -= .1; slow = 16; resize(); }  // слабая машина: чуть меньше точек
+  slow = lerp(slow, raw, .02); if (slow > 24 && quality > .86 && now > 6000 && !window.fixedQuality && !window.__rec) { quality -= .1; slow = 16; resize(); }  // слабая машина: чуть меньше точек
   if (step < 0) { waited += dt; if (waited > 2.5) { if (!REDUCED) go(0); else go(0, { instant: true }); } }
   else if (playing) {
     time = Math.min(STEPS[step].dur, time + dt * rate); if (time >= STEPS[step].dur) { playing = false; waited = 0; }
@@ -843,7 +855,8 @@ function frame(now) {
   moveCamera(dt); camera.updateMatrixWorld();
   if (runColumns(dt, REDUCED)) dirty = true;
   U.uWipe.value = step === 3 ? (wipe >= .999 ? 1e6 : wipe <= .001 ? -1e6 : wipeX() * renderer.getPixelRatio()) : 1e6;
-  const redraw = dirty && !(playing && frameNo % 2); frameNo++; renderer.shadowMap.needsUpdate = redraw; if (redraw) dirty = false;
+  // тень считаем через кадр; при сборке части движутся быстро, там каждый кадр, иначе крыши мигают
+  const redraw = dirty && !(playing && step !== 1 && frameNo % 2); frameNo++; renderer.shadowMap.needsUpdate = redraw; if (redraw) dirty = false;
   renderer.render(scene, camera); if (redraw) mapShadows();
 }
 

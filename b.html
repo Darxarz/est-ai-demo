@@ -86,7 +86,7 @@ footer{position:fixed;left:0;right:0;bottom:0;padding:0 calc(var(--u)*3) calc(va
 [data-step="2"] .scale,[data-step="3"] .scale{opacity:1}
 .scale i{width:7.5em;height:.7em;background:linear-gradient(90deg,#17104a,#5a1382,#b81f77,#f0603a,#ffb648,#fff2c0)}
 
-/* граница «Сегодня / После» */
+/* граница между вариантами */
 #split{position:fixed;top:0;bottom:0;left:0;width:0;pointer-events:none;opacity:0;transition:opacity .4s}
 [data-step="3"] #split{opacity:1}
 #split::before{content:"";position:absolute;left:-1px;width:2px;top:calc(var(--u)*7);bottom:min(var(--foot,280px),calc((100 - var(--gripY,63))*1% - 50px));background:#fff}
@@ -103,8 +103,6 @@ footer{position:fixed;left:0;right:0;bottom:0;padding:0 calc(var(--u)*3) calc(va
 .lb.on{opacity:1}
 .lb span{position:absolute;left:0;bottom:calc(var(--h)*var(--k,1)*1px + 6px);transform:translateX(-50%)}
 .lb::before{content:"";position:absolute;left:-.75px;bottom:0;width:1.5px;height:calc(var(--h)*var(--k,1)*1px);background:rgba(255,255,255,.85)}
-
-.lb.low span{bottom:auto;top:calc(26px + 4px)} .lb.low::before{bottom:auto;top:4px;height:24px}
 
 #veil{position:fixed;inset:0;background:var(--night);pointer-events:none;transition:opacity .3s}
 #veil.off{opacity:0}
@@ -128,6 +126,15 @@ footer{position:fixed;left:0;right:0;bottom:0;padding:0 calc(var(--u)*3) calc(va
   #split{--gripY:46}
   #split .tag{font-size:24px;top:132px} #split::before{top:132px}
 }
+/* телефон: шаги в четыре равные колонки, кнопка отдельной строкой */
+@media (max-width:600px){
+  header{padding:10px 16px;gap:4px 12px} .brand span{display:none} .lang button{min-height:44px}
+  nav button{flex:1 1 0;min-width:0;padding:0 3px 10px;font-size:13px;line-height:1.15;white-space:normal;display:flex;align-items:flex-end;justify-content:center;text-align:center}
+  footer{padding:0 16px 12px;grid-template-columns:minmax(0,1fr);row-gap:12px} .say,.go,.year{grid-column:1} .year{margin-bottom:0} .bars{height:92px} .m .col{height:68px} .m{font-size:13px}
+  .say p{font-size:17px} .num{font-size:54px} .name{white-space:normal} .save{font-size:17px} .next{width:100%;min-height:52px} .go{display:block} .note{margin-top:0;min-height:0}
+  [data-step="0"] .note,[data-step="1"] .note{display:none}
+  #split{--gripY:40} #split .tag{font-size:18px;top:118px} #split::before{top:118px}
+}
 /* небольшие окна: график уже, чтобы не заходил на числа */
 @media (min-width:1001px) and (max-width:1199px) and (min-aspect-ratio:11/10){
   .say{grid-template-columns:minmax(0,1fr)}   .year{min-width:0;width:calc(100vw - 664px)} .m{font-size:13px;padding:0 6%} .read{flex-wrap:wrap;gap:0 1em}
@@ -136,13 +143,13 @@ footer{position:fixed;left:0;right:0;bottom:0;padding:0 calc(var(--u)*3) calc(va
 </style>
 </head>
 <body data-step="0">
-<canvas id="scene" role="img" data-ru-label="Объёмная модель здания зимней ночью" data-kk-label="Ғимараттың қысқы түндегі көлемді моделі"></canvas>
+<canvas id="scene" role="img" data-ru-label="Объёмная модель здания зимней ночью" data-kk-label="Ғимараттың қысқы түндегі үшөлшемді моделі"></canvas>
 <div class="shade"></div>
 <div id="labels" aria-hidden="true"></div>
 <div id="split">
-  <div class="tag a"><span data-ru="Сегодня" data-kk="Бүгін"></span><em id="tagA"></em></div>
-  <div class="tag z"><span data-ru="После" data-kk="Кейін"></span><em id="tagZ"></em></div>
-  <button class="grip" data-ru-label="Граница между «Сегодня» и «После». Двигается стрелками влево и вправо" data-kk-label="«Бүгін» мен «Кейін» арасындағы шекара. Көрсеткі пернелерімен солға және оңға жылжытылады">
+  <div class="tag a"><span data-ru="Базовый вариант" data-kk="Базалық нұсқа"></span><em id="tagA"></em></div>
+  <div class="tag z"><span data-ru="Улучшенный" data-kk="Жақсартылған"></span><em id="tagZ"></em></div>
+  <button class="grip" data-ru-label="Граница между базовым и улучшенным вариантом. Двигается стрелками влево и вправо" data-kk-label="Базалық және жақсартылған нұсқалар арасындағы шекара. Көрсеткі пернелерімен солға және оңға жылжытылады">
     <svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9l-8 8 8 8M22 9l8 8-8 8"/></svg>
   </button>
 </div>
@@ -152,15 +159,15 @@ footer{position:fixed;left:0;right:0;bottom:0;padding:0 calc(var(--u)*3) calc(va
     <button data-go="0"><span data-ru="Здание" data-kk="Ғимарат"></span><i></i></button>
     <button data-go="1"><span data-ru="ИИ строит модель" data-kk="ЖИ модель құрады"></span><i></i></button>
     <button data-go="2"><span data-ru="Где уходят деньги" data-kk="Ақша қайда кетеді"></span><i></i></button>
-    <button data-go="3"><span data-ru="После" data-kk="Кейін"></span><i></i></button>
+    <button data-go="3"><span data-ru="Улучшенный" data-kk="Жақсартылған"></span><i></i></button>
   </nav>
   <div class="lang" id="lang" role="group" data-ru-label="Язык" data-kk-label="Тіл"></div>
 </header>
 <footer>
   <div class="say" aria-live="polite">
-    <div data-say="0"><div class="num name"><span data-ru="Институт КБТУ" data-kk="ҚБТУ институты"></span><small>Алматы</small></div><p data-ru="Зимой часть тепла уходит на улицу, а вместе с ним и деньги." data-kk="Қыста жылудың бір бөлігі далаға кетеді, онымен бірге ақша да кетеді."></p></div>
+    <div data-say="0"><div class="num name"><span data-ru="Завод Wilo" data-kk="Wilo зауыты"></span><small>Алматы</small></div><p data-ru="Зимой часть тепла уходит на улицу, а вместе с ним и деньги." data-kk="Қыста жылудың бір бөлігі далаға кетеді, онымен бірге ақша да кетеді."></p></div>
     <div data-say="1"><p data-ru="ИИ читает чертёж, строит модель и&nbsp;делит здание на тепловые зоны." data-kk="ЖИ сызбаны оқып, модель құрады және ғимаратты жылу аймақтарына бөледі."></p><div class="num"><span id="zones"></span><small id="zonesWord"></small></div></div>
-    <div data-say="2"><p data-ru="Столько стоит энергия здания за год." data-kk="Ғимараттың бір жылдық энергиясы осынша тұрады."></p><div class="num"><span id="cost"></span><small id="costUnit"></small></div></div>
+    <div data-say="2"><p data-ru="Столько стоит энергия за год в базовом варианте." data-kk="Базалық нұсқада бір жылдық энергия осынша тұрады."></p><div class="num"><span id="cost"></span><small id="costUnit"></small></div></div>
     <div data-say="3"><p data-ru="ИИ предлагает улучшенный вариант, инженер его проверяет и подписывает." data-kk="ЖИ жақсартылған нұсқаны ұсынады, инженер оны тексеріп, қол қояды."></p><div class="num"><span id="cost2"></span><small data-ru="млн&nbsp;₸ в год" data-kk="млн&nbsp;₸ жылдық шығын"></small></div><div class="save"><span data-ru="Экономия" data-kk="Жылдық үнем"></span> <b id="save"></b> <span data-ru="млн&nbsp;₸ в год, это" data-kk="млн&nbsp;₸, яғни"></span> <span id="pct"></span></div></div>
   </div>
   <div class="year">

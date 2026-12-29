@@ -54,7 +54,7 @@ button:focus-visible,[role=slider]:focus-visible{outline:3px solid var(--green);
 .cmp div{display:grid;grid-template-columns:1fr auto;align-items:baseline;font-size:21px;row-gap:8px}
 .cmp b{font-weight:600;font-variant-numeric:tabular-nums}
 .cmp i{grid-column:1/-1;height:10px;width:100%;background:#98a19e;display:block}
-.cmp .after i{background:var(--green);width:69.8%}
+.cmp .after i{background:var(--green);width:73%}
 
 /* Пояснение к цветам */
 .key{position:fixed;right:calc(var(--pad) + 292px);top:38px;display:grid;gap:10px;justify-items:end;font-size:17px;color:var(--soft);transition:opacity .5s;pointer-events:none;text-align:right}
@@ -64,7 +64,7 @@ button:focus-visible,[role=slider]:focus-visible{outline:3px solid var(--green);
 .key s.h{background:var(--heat);box-shadow:none}
 .key .ramp{width:120px;height:10px;background:linear-gradient(90deg,#f4efe9,#f0b795,#e07a4b,#c63f22)}
 
-/* Ручка «Было / Стало» */
+/* Ручка сравнения двух вариантов */
 .wipe{position:fixed;top:0;width:64px;margin-left:-32px;cursor:ew-resize;touch-action:none;transition:opacity .4s;z-index:2}
 .wipe.off{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
 .wipe::before{content:'';position:absolute;left:31px;top:0;bottom:32px;width:2px;background:var(--green)}
@@ -130,7 +130,9 @@ button:focus-visible,[role=slider]:focus-visible{outline:3px solid var(--green);
 }
 @media (max-width:640px){
   .steps button{font-size:0}.steps button{height:48px}
-  .brand span{display:none}.key{top:76px}
+  .brand span{display:none}.key{top:70px;right:var(--pad)}.key p{flex-wrap:wrap;row-gap:5px}.key p:first-child>span:first-child{flex-basis:100%}.key p:first-child>s:nth-child(2){margin-left:0}
+  .story .lead{font-size:16px}.todo{gap:8px}.todo li{font-size:14.5px}
+  .go .next{font-size:15px;padding:0 14px;min-width:104px;white-space:nowrap}
   .result{display:block}.cmp{display:none}.year{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -138,7 +140,7 @@ button:focus-visible,[role=slider]:focus-visible{outline:3px solid var(--green);
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
-<canvas id="scene" data-ru-label="Объёмный макет здания института КБТУ. Поверните его пальцем или мышью." data-kk-label="ҚБТУ институты ғимаратының көлемді макеті. Оны саусақпен немесе тінтуірмен бұрыңыз."></canvas>
+<canvas id="scene" data-ru-label="Объёмный макет завода Wilo. Поверните его пальцем или мышью." data-kk-label="Wilo зауытының көлемді макеті. Оны саусақпен немесе тінтуірмен бұрыңыз."></canvas>
 
 <div class="brand">EST Group<span id="name"></span></div>
 <div class="lang" id="lang" role="group" aria-label="Тіл / Язык"></div>
@@ -158,25 +160,25 @@ button:focus-visible,[role=slider]:focus-visible{outline:3px solid var(--green);
       <div>
         <p class="cap" data-ru="Экономия" data-kk="Үнем"></p>
         <p class="big" id="big"></p>
-        <p class="pct" data-ru="в год, это на 30&nbsp;% меньше" data-kk="жылына, шығын 30&nbsp;%-ға азаяды"></p>
+        <p class="pct" data-ru="в год, это на 27&nbsp;% меньше" data-kk="жылына, яғни шығын 27&nbsp;%-ға аз"></p>
       </div>
       <div class="cmp">
-        <div class="before"><span data-ru="Было" data-kk="Бұрын"></span><b id="was"></b><i></i></div>
-        <div class="after"><span data-ru="Стало" data-kk="Кейін"></span><b id="now"></b><i></i></div>
+        <div class="before"><span data-ru="Базовый вариант" data-kk="Базалық нұсқа"></span><b id="was"></b><i></i></div>
+        <div class="after"><span data-ru="Улучшенный" data-kk="Жақсартылған"></span><b id="now"></b><i></i></div>
       </div>
     </div>
   </div>
 </section>
 
 <div class="key off" id="key" aria-hidden="true">
-  <p><span data-ru="Расходы по месяцам, млн ₸" data-kk="Айлар бойынша шығын, млн ₸"></span><s></s><span data-ru="Электричество" data-kk="Электр энергиясы"></span><s class="h"></s><span data-ru="Тепло" data-kk="Жылу"></span></p>
+  <p><span><span data-ru="Расходы по месяцам" data-kk="Айлар бойынша шығын"></span><span id="unit" data-ru=", тыс. ₸" data-kk=", мың ₸" hidden></span></span><s></s><span data-ru="Электричество" data-kk="Электр энергиясы"></span><s class="h"></s><span data-ru="Тепло" data-kk="Жылу"></span></p>
   <p><span data-ru="Потери тепла: меньше" data-kk="Жылу ысырабы: аз"></span><span class="ramp"></span><span data-ru="больше" data-kk="көп"></span></p>
 </div>
 
-<div class="wipe off" id="wipe" role="slider" tabindex="0" data-ru-label="Сравнить: было и стало" data-kk-label="Салыстыру: бұрын және кейін" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-  <span class="l" data-ru="Было" data-kk="Бұрын"></span>
+<div class="wipe off" id="wipe" role="slider" tabindex="0" data-ru-label="Сравнить базовый вариант и улучшенный" data-kk-label="Базалық және жақсартылған нұсқаны салыстыру" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <span class="l" data-ru="Базовый вариант" data-kk="Базалық нұсқа"></span>
   <div class="knob"><svg viewBox="0 0 34 20"><path d="M9 3 2 10l7 7M25 3l7 7-7 7"/></svg></div>
-  <span class="r" data-ru="Стало" data-kk="Кейін"></span>
+  <span class="r" data-ru="Улучшенный" data-kk="Жақсартылған"></span>
 </div>
 
 <nav class="bar" data-ru-label="Шаги" data-kk-label="Қадамдар">
